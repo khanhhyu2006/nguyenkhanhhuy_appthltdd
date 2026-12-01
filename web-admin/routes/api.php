@@ -3,6 +3,7 @@
 use App\Http\Controllers\ServiceLogoController;
 use Illuminate\Support\Facades\Route;
 
+// API danh mục trả dữ liệu JSON cho ứng dụng khách.
 Route::get('/v1/catalog/logos', [ServiceLogoController::class, 'index'])->middleware('throttle:120,1');
 
 Route::get('/v1/admin/status', function (\Illuminate\Http\Request $request) {

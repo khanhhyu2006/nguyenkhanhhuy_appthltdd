@@ -3,7 +3,9 @@
 @section('content')
 <div class="overview-grid">
     <section class="panel">
+        {{-- Mở Cấu hình & tác vụ. --}}
         <header><h2>Thông tin website</h2><a href="{{ route('settings') }}">Về cấu hình</a></header>
+        {{-- Gửi PATCH đến BrandSettingsController::update() để lưu thương hiệu. --}}
         <form class="fields editor" method="post" action="{{ route('settings.branding.update') }}" enctype="multipart/form-data">
             @csrf @method('PATCH')
             <label>Tên thương hiệu <input name="name" required maxlength="80" value="{{ old('name', $branding->name) }}"></label>

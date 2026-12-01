@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class RenewalReminder
 {
+    // Quét các gói đang hoạt động và tạo nhắc khi đã đến ngưỡng nhắc trước.
     public function generate(): int
     {
         $today = today();
@@ -33,6 +34,7 @@ class RenewalReminder
         return $inserted;
     }
 
+    // Tạo thông báo cho một kỳ và dùng khóa để tránh ghi trùng.
     public function record(Subscription $subscription, ?User $actor, ?array $messages = null): bool
     {
         $kind = $subscription->is_free_trial ? 'trial' : 'renewal';

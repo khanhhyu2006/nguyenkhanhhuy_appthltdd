@@ -13,11 +13,13 @@ use Illuminate\Validation\ValidationException;
 
 class BrandSettingsController extends Controller
 {
+    // Hiển thị trang chỉnh sửa cài đặt thương hiệu
     public function edit()
     {
         return view('admin.operations.branding');
     }
 
+    // Cập nhật cài đặt thương hiệu
     public function update(Request $request)
     {
         $data = $request->validate([
@@ -29,17 +31,20 @@ class BrandSettingsController extends Controller
             'remove_logo' => 'sometimes|boolean',
         ]);
 
+        // Kiểm tra nếu người dùng vừa tải lên logo mới vừa chọn xóa logo hiện tại
         if ($request->hasFile('logo') && $request->boolean('remove_logo')) {
             throw ValidationException::withMessages(['logo' => 'Chọn ảnh mới hoặc bỏ logo hiện tại.']);
         }
 
         $uploaded = null;
+        // Nếu người dùng tải lên logo mới, lưu nó vào thư mục public/logos và tạo tên tệp duy nhất
         if ($file = $request->file('logo')) {
             $filename = 'brand-'.Str::uuid().'.'.$file->guessExtension();
             $file->move(public_path('logos'), $filename);
             $uploaded = 'logos/'.$filename;
         }
 
+        // Cập nhật cài đặt thương hiệu trong một giao dịch cơ sở dữ liệu để đảm bảo tính nhất quán
         try {
             $previous = DB::transaction(function () use ($request, $data, $uploaded): ?string {
                 $setting = BrandSetting::whereKey(1)->lockForUpdate()->first() ?? new BrandSetting();
@@ -61,6 +66,7 @@ class BrandSettingsController extends Controller
             throw $exception;
         }
 
+        // Nếu logo cũ tồn tại và không còn được sử dụng, xóa nó khỏi thư mục public/logos
         if ($previous && preg_match('~^logos/brand-[a-f0-9-]{36}\.(?:png|jpe?g|webp)$~D', $previous)) {
             File::delete(public_path($previous));
         }

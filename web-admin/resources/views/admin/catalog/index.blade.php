@@ -2,11 +2,14 @@
 @section('title', $config['title'])
 
 @section('content')
+{{-- Mở biểu mẫu thêm bản ghi. Nút Tạo mẫu điền sẵn tên dịch vụ. --}}
 <div class="page-actions"><a class="primary" href="{{ route('catalog.create', $section) }}">+ Thêm mới</a></div>
 <section class="panel">
+    {{-- Mở danh sách danh mục hiện tại. Form GET gửi từ khóa để lọc ngay trên danh sách. --}}
     <form class="search" method="get" action="{{ route('catalog', $section) }}">
         <input name="q" type="search" aria-label="Tìm theo tên hoặc mã" placeholder="Tìm theo tên hoặc mã" value="{{ $search }}">
         <button>Tìm kiếm</button>
+        {{-- Mở danh sách danh mục hiện tại. Form GET gửi từ khóa để lọc ngay trên danh sách. --}}
         @if ($search !== '') <a href="{{ route('catalog', $section) }}">Xóa lọc</a> @endif
     </form>
     <div class="table-wrap">
@@ -26,7 +29,13 @@
                         </td>
                     @endforeach
                     <td><div class="actions">
+                        @if (in_array($section, ['templates', 'categories'], true))
+                            {{-- Mở trang chi tiết mẫu dịch vụ hoặc danh mục theo ID. --}}
+                            <a href="{{ route('catalog.show', [$section, $row->id]) }}">Chi tiết</a>
+                        @endif
+                        {{-- Mở biểu mẫu sửa bản ghi theo ID. --}}
                         <a href="{{ route('catalog.edit', [$section, $row->id]) }}">Sửa</a>
+                        {{-- Sau xác nhận, gửi DELETE đến CatalogController::delete(). --}}
                         <form method="post" action="{{ route('catalog.delete', [$section, $row->id]) }}" data-confirm>
                             @csrf @method('DELETE')<button class="danger">Xóa</button>
                         </form>

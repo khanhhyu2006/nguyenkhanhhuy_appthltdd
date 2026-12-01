@@ -17,17 +17,20 @@ class SubscriptionController extends Controller
 {
     private const CYCLES = ['weekly' => 'Tuần', 'monthly' => 'Tháng', 'quarterly' => 'Quý', 'yearly' => 'Năm'];
 
+    // Mở biểu mẫu thêm gói cho khách đã chọn.
     public function create(User $user)
     {
         return $this->form($user, new Subscription());
     }
 
+    // Tải gói hiện có để chỉnh sửa.
     public function edit(Subscription $subscription)
     {
         abort_if($subscription->deleted_at, 404);
         return $this->form(User::findOrFail($subscription->user_id), $subscription);
     }
 
+    // Chuẩn bị khách hàng, gói và các lựa chọn cho biểu mẫu.
     private function form(User $user, Subscription $subscription)
     {
         $templates = ServiceTemplate::where('is_active', true)->orderBy('name')->pluck('name', 'id');
@@ -36,17 +39,20 @@ class SubscriptionController extends Controller
             'templates' => $templates, 'cycles' => self::CYCLES]);
     }
 
+    // Chuyển yêu cầu tạo gói mới vào quy trình lưu dùng chung.
     public function store(Request $request, User $user)
     {
         return $this->save($request, $user, new Subscription());
     }
 
+    // Cập nhật gói theo tài khoản đang sở hữu gói.
     public function update(Request $request, Subscription $subscription)
     {
         abort_if($subscription->deleted_at, 404);
         return $this->save($request, User::findOrFail($subscription->user_id), $subscription);
     }
 
+    // Kiểm tra dữ liệu, tính kỳ đến hạn và quy đổi chi phí sang VND trước khi lưu.
     private function save(Request $request, User $user, Subscription $subscription)
     {
         $data = $request->validate([

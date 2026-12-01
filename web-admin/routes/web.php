@@ -12,6 +12,7 @@ use App\Http\Middleware\EnsureAdministrator;
 use App\Http\Middleware\EnsureCustomer;
 use Illuminate\Support\Facades\Route;
 
+// Các route đăng nhập tạo phiên trước khi truy cập phần được bảo vệ.
 Route::get('/login', [LoginController::class, 'loginForm'])->name('login');
 Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:6,1');
 Route::get('/login/verify', [\App\Http\Controllers\Auth\AdminSecurityController::class, 'challenge'])->name('admin.challenge');
@@ -26,6 +27,7 @@ Route::middleware(EnsureCustomer::class)->prefix('customer')->group(function ():
     Route::patch('/subscriptions/{subscription}/reminder', [ReminderController::class, 'update'])->name('customer.reminders.update');
 });
 
+// Các route trong nhóm này yêu cầu quyền quản trị BillTrack.
 Route::middleware(EnsureAdministrator::class)->group(function (): void {
     Route::post('/operations/token', [\App\Http\Controllers\Auth\AdminSecurityController::class, 'token'])->name('operations.token');
     Route::get('/settings/branding', [\App\Http\Controllers\Admin\BrandSettingsController::class, 'edit'])->name('settings.branding');
@@ -66,6 +68,8 @@ Route::middleware(EnsureAdministrator::class)->group(function (): void {
         ->whereIn('section', array_keys(config('admin')))->name('catalog.save');
     Route::get('/{section}/create', [CatalogController::class, 'create'])
         ->whereIn('section', array_keys(config('admin')))->name('catalog.create');
+    Route::get('/{section}/{id}', [CatalogController::class, 'show'])
+        ->whereIn('section', ['templates', 'categories'])->whereNumber('id')->name('catalog.show');
     Route::get('/{section}/{id}/edit', [CatalogController::class, 'edit'])
         ->whereIn('section', array_keys(config('admin')))->whereNumber('id')->name('catalog.edit');
     Route::patch('/{section}/{id}', [CatalogController::class, 'save'])

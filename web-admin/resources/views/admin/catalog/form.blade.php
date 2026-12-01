@@ -3,7 +3,9 @@
 
 @section('content')
 <section class="panel edit-panel">
+    {{-- Mở danh sách danh mục hiện tại. Form GET gửi từ khóa để lọc ngay trên danh sách. --}}
     <header><h2>{{ $record ? ($record->name ?? $record->currency_code) : 'Thông tin bản ghi' }}</h2><a href="{{ route('catalog', $section) }}">Về danh sách</a></header>
+    {{-- Nút lưu gọi CatalogController::save() bằng POST khi tạo mới hoặc PATCH khi chỉnh sửa. --}}
     <form class="fields editor" method="post" enctype="multipart/form-data" action="{{ $record ? route('catalog.update', [$section, $record->id]) : route('catalog.save', $section) }}">
         @csrf
         @if ($record) @method('PATCH') @endif
@@ -20,6 +22,7 @@
                 <div class="wide">
                     <label for="plans-json">{{ $label }}</label>
                     <div data-plan-list></div>
+                    {{-- JavaScript thêm dòng gói cước ngay trong form. --}}
                     <button type="button" data-add-plan hidden>+ Thêm gói cước</button>
                     <textarea id="plans-json" name="{{ $field }}" rows="3" data-plan-source>{{ $value }}</textarea>
                 </div>
@@ -49,6 +52,7 @@
             <label class="wide">Tải ảnh logo <input type="file" name="logo_file" accept="image/png,image/jpeg,image/webp"></label>
             @error('logo_file')<p class="field-error wide">{{ $message }}</p>@enderror
         @endif
+        {{-- Mở danh sách danh mục hiện tại. Form GET gửi từ khóa để lọc ngay trên danh sách. --}}
         <div class="wide"><button class="primary">{{ $record ? 'Lưu thay đổi' : 'Tạo bản ghi' }}</button> <a class="secondary" href="{{ route('catalog', $section) }}">Hủy</a></div>
     </form>
 </section>

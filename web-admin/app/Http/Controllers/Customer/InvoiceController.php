@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class InvoiceController extends Controller
 {
+    // Tiếp nhận hóa đơn tải lên từ cổng khách hàng.
     public function submit(Request $request)
     {
         $data = $request->validate(['text' => 'nullable|required_without:image|string|max:10000', 'image' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:4096']);
@@ -21,6 +22,7 @@ class InvoiceController extends Controller
         return back()->with('status', 'Đã tiếp nhận hóa đơn.');
     }
 
+    // Xử lý yêu cầu hóa đơn đến từ webhook Mailgun.
     public function mailgun(Request $request)
     {
         $secret = config('integrations.mailgun_signing_key');
@@ -42,6 +44,7 @@ class InvoiceController extends Controller
         return response()->noContent();
     }
 
+    // Lưu nhật ký đầu vào và đưa hóa đơn vào hàng đợi xử lý.
     private function enqueue(User $user, string $type, ?string $text, ?string $path = null, ?string $mime = null): void
     {
         $id = DB::table('ai_ingestion_logs')->insertGetId([

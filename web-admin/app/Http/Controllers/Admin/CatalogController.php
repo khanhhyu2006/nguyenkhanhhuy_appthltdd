@@ -11,15 +11,18 @@ use Illuminate\Support\Facades\DB;
 
 class CatalogController extends Controller
 {
+    // Tìm kiếm và phân trang dữ liệu danh mục đang chọn.
     public function index(Request $request, string $section)
     {
         $config = $this->config($section);
         $query = $request->validate(['q' => 'nullable|string|max:160', 'edit' => 'nullable|string|max:20']);
         $search = $query['q'] ?? '';
         $edit = $query['edit'] ?? null;
+        // Nếu có tham số edit, chuyển hướng đến biểu mẫu tạo hoặc chỉnh sửa.
         if ($edit === 'new') {
             return redirect()->route('catalog.create', $section);
         }
+        // Nếu edit là một số, chuyển hướng đến biểu mẫu chỉnh sửa bản ghi tương ứng.
         if ($edit !== null) {
             abort_unless(ctype_digit($edit), 404);
             return redirect()->route('catalog.edit', [$section, $edit]);
@@ -32,11 +35,31 @@ class CatalogController extends Controller
         return view('admin.catalog.index', compact('section', 'config', 'search', 'rows', 'categories'));
     }
 
+    // Mở biểu mẫu tạo bản ghi mới.
     public function create(string $section)
     {
         return $this->form($section, null);
     }
 
+    // Lấy dữ liệu chi tiết của mẫu dịch vụ hoặc danh mục.
+    public function show(string $section, int $id)
+    {
+        $config = $this->config($section);
+        $record = DB::table($config['table'])->find($id);
+        abort_unless($record, 404);
+
+        $category = $section === 'templates' ? DB::table('categories')->find($record->category_id) : null;
+        $decoded = $section === 'templates' ? json_decode($record->plans_json ?? '[]', true) : [];
+        $plans = is_array($decoded) ? array_filter($decoded, fn ($plan) => is_array($plan)
+            && is_string($plan['name'] ?? null) && is_numeric($plan['amount'] ?? null)
+            && is_string($plan['currency'] ?? null) && is_string($plan['cycle'] ?? null)) : [];
+        $templates = $section === 'categories' ? DB::table('service_templates')->where('category_id', $id)
+            ->orderBy('sort_order')->orderBy('name')->paginate(20) : null;
+
+        return view('admin.catalog.show', compact('section', 'config', 'record', 'category', 'plans', 'templates'));
+    }
+
+    // Tải bản ghi hiện có vào biểu mẫu chỉnh sửa.
     public function edit(string $section, int $id)
     {
         $record = DB::table($this->config($section)['table'])->find($id);
@@ -45,6 +68,7 @@ class CatalogController extends Controller
         return $this->form($section, $record);
     }
 
+    // Chuẩn bị cấu hình và dữ liệu cho biểu mẫu dùng chung.
     private function form(string $section, ?object $record)
     {
         $config = $this->config($section);
@@ -56,6 +80,7 @@ class CatalogController extends Controller
         return view('admin.catalog.form', compact('section', 'config', 'record', 'categories', 'suggestedName'));
     }
 
+    // Lưu bản ghi sau khi dữ liệu qua kiểm tra.
     public function save(SaveCatalogRequest $request, string $section)
     {
         $config = $this->config($section);
@@ -92,6 +117,7 @@ class CatalogController extends Controller
         return redirect()->route('catalog', $section)->with('status', 'Đã lưu thay đổi.');
     }
 
+    // Xóa bản ghi và ghi nhận thao tác quản trị.
     public function delete(Request $request, string $section, int $id)
     {
         try {
@@ -108,6 +134,7 @@ class CatalogController extends Controller
         return redirect()->route('catalog', $section)->with('status', 'Đã xóa bản ghi.');
     }
 
+    // Tra cấu hình danh mục theo tên trên đường dẫn.
     private function config(string $section): array
     {
         return config('admin.'.$section);

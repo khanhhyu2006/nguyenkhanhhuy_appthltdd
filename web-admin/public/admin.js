@@ -1,4 +1,5 @@
 document.querySelectorAll('[data-confirm]').forEach((form) => {
+    // Nếu người dùng hủy xác nhận, dừng gửi form và giữ nguyên trang.
     form.addEventListener('submit', (event) => {
         if (!window.confirm(form.dataset.confirm || 'Xóa bản ghi này?')) event.preventDefault();
     });
@@ -58,6 +59,7 @@ if (source && list && add) {
         const remove = document.createElement('button');
         remove.type = 'button';
         remove.textContent = 'Bỏ gói';
+        // Xóa dòng khỏi form và cập nhật dữ liệu chờ lưu ngay trên trang.
         remove.addEventListener('click', () => { row.remove(); sync(); });
         row.append(remove);
         list.append(row);
@@ -68,6 +70,7 @@ if (source && list && add) {
         plans.forEach(append);
         source.hidden = true;
         add.hidden = false;
+        // Thêm dòng gói cước tại chỗ và cập nhật dữ liệu chờ lưu.
         add.addEventListener('click', () => { append(); sync(); });
         source.form.addEventListener('submit', sync);
     }

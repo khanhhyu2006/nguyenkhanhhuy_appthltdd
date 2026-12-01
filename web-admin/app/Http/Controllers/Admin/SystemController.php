@@ -14,6 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class SystemController extends Controller
 {
+    // Tải thông tin vận hành và cấu hình hệ thống.
     public function index()
     {
         $jobs = DB::table('jobs')->select('id', 'queue', 'attempts', 'available_at')->latest('id')->limit(20)->get();
@@ -25,6 +26,7 @@ class SystemController extends Controller
         return view('admin.operations.settings', compact('jobs', 'failed', 'rates', 'integrations'));
     }
 
+    // Yêu cầu chạy lại tác vụ hàng đợi bị lỗi.
     public function retry(Request $request)
     {
         $ids = $request->validate(['ids' => 'required|array|min:1|max:30', 'ids.*' => 'required|uuid|distinct|exists:failed_jobs,uuid'])['ids'];
@@ -35,6 +37,7 @@ class SystemController extends Controller
         return back()->with('status', 'Đã yêu cầu chạy lại tác vụ.');
     }
 
+    // Kích hoạt đồng bộ tỷ giá và ghi nhận kết quả.
     public function rates(ExchangeRateSync $sync)
     {
         try {
@@ -46,6 +49,7 @@ class SystemController extends Controller
         return back()->with('status', 'Đã đồng bộ '.$count.' tỷ giá.');
     }
 
+    // Cấp địa chỉ nhận hóa đơn cho tài khoản.
     public function alias(User $user)
     {
         $domain = config('integrations.inbound_domain');

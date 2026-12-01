@@ -18,6 +18,7 @@ use Illuminate\Validation\Rule;
 
 class RecordController extends Controller
 {
+    // Hiển thị hồ sơ khách và dữ liệu liên quan.
     public function user(User $user)
     {
         $subscriptions = Subscription::where('user_id', $user->id)->whereNull('deleted_at')->latest('id')->get();
@@ -27,6 +28,7 @@ class RecordController extends Controller
         return view('admin.records.user', compact('user', 'subscriptions', 'cases', 'groups'));
     }
 
+    // Đổi trạng thái hoạt động của tài khoản.
     public function toggleUser(Request $request, User $user)
     {
         abort_unless($user->role === 'user', 403);
@@ -38,6 +40,7 @@ class RecordController extends Controller
         return back()->with('status', 'Đã cập nhật tài khoản.');
     }
 
+    // Tạo yêu cầu hỗ trợ cho khách.
     public function openCase(Request $request, User $user)
     {
         abort_unless($user->role === 'user', 403);
@@ -51,6 +54,7 @@ class RecordController extends Controller
         return back()->with('status', 'Đã tạo yêu cầu hỗ trợ.');
     }
 
+    // Đánh dấu yêu cầu hỗ trợ đã đóng.
     public function closeCase(Request $request, SupportCase $case)
     {
         $data = $request->validate(['resolution' => 'required|string|max:700']);
@@ -62,6 +66,7 @@ class RecordController extends Controller
         return back()->with('status', 'Yêu cầu đã được đóng.');
     }
 
+    // Tải chủ gói, số ngày còn lại và thông báo của kỳ hiện tại.
     public function subscription(Subscription $subscription)
     {
         abort_if($subscription->deleted_at, 404);
@@ -73,6 +78,7 @@ class RecordController extends Controller
         return view('admin.records.subscription', compact('subscription', 'owner', 'reminder', 'daysLeft'));
     }
 
+    // Đánh dấu ngừng theo dõi gói trong BillTrack.
     public function cancel(Request $request, Subscription $subscription)
     {
         DB::transaction(function () use ($request, $subscription): void {
@@ -84,6 +90,7 @@ class RecordController extends Controller
         return back()->with('status', 'Gói đã được cập nhật trong BillTrack.');
     }
 
+    // Tạo nhắc hạn thủ công cho chủ gói.
     public function remind(Request $request, Subscription $subscription, RenewalReminder $reminder)
     {
         abort_if($subscription->deleted_at || $subscription->status !== 'active' || !$subscription->next_billing_date || $subscription->daysUntilRenewal() < 0, 422);
@@ -93,6 +100,7 @@ class RecordController extends Controller
         return back()->with('status', $created ? 'Đã tạo nhắc hạn.' : 'Kỳ này đã có thông báo nhắc hạn.');
     }
 
+    // Lưu số ngày nhắc trước kỳ hạn.
     public function updateReminder(Request $request, Subscription $subscription)
     {
         abort_if($subscription->deleted_at, 404);
@@ -105,6 +113,7 @@ class RecordController extends Controller
         return back()->with('status', 'Đã lưu mốc nhắc hạn.');
     }
 
+    // Tạo khoản chia chi phí cho gói.
     public function split(Request $request, Subscription $subscription)
     {
         abort_if($subscription->deleted_at || $subscription->status !== 'active', 422);
@@ -129,6 +138,7 @@ class RecordController extends Controller
         return redirect()->route('dataset', 'group-splits')->with('status', 'Đã chia hóa đơn.');
     }
 
+    // Đánh dấu khoản chia đã được thanh toán.
     public function paid(Request $request, GroupSplit $split)
     {
         DB::transaction(function () use ($request, $split): void {
@@ -139,6 +149,7 @@ class RecordController extends Controller
         return back()->with('status', 'Đã ghi nhận thanh toán.');
     }
 
+    // Trả ảnh hóa đơn lưu cùng nhật ký bóc tách.
     public function image(IngestionLog $log)
     {
         $disk = \Illuminate\Support\Facades\Storage::disk('local');
@@ -146,6 +157,7 @@ class RecordController extends Controller
         return $disk->response($log->image_path, null, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
+    // Mở chi tiết dữ liệu đầu vào và kết quả bóc tách.
     public function ingestion(IngestionLog $log)
     {
         $review = IngestionReview::where('log_id', $log->id)->first();
@@ -153,6 +165,7 @@ class RecordController extends Controller
         return view('admin.records.ingestion', compact('log', 'review'));
     }
 
+    // Lưu kết quả kiểm duyệt của quản trị viên.
     public function review(Request $request, IngestionLog $log)
     {
         abort_if($log->status === 'pending', 422);

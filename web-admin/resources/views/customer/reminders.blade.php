@@ -7,7 +7,9 @@
 @section('body')
 <div class="customer-portal">
     <header class="customer-header">
+        {{-- Mở trang nhắc hạn của khách. --}}
         <a class="brand" href="{{ route('customer.reminders') }}"><x-site-brand :branding="$branding" /></a>
+        {{-- Gửi POST đến LoginController::logout() để kết thúc phiên. --}}
         <form method="post" action="{{ route('logout') }}">@csrf<button>Đăng xuất</button></form>
     </header>
     <main class="customer-main">
@@ -45,12 +47,14 @@
                         </div>
                         @if ($subscription->started_on)<p class="muted">Bắt đầu kỳ {{ \Illuminate\Support\Carbon::parse($subscription->started_on)->format('d/m/Y') }}</p>@endif
                         <p class="muted">{{ $subscription->next_billing_date ? 'Đến hạn ngày '.\Illuminate\Support\Carbon::parse($subscription->next_billing_date)->format('d/m/Y') : 'Chưa có ngày gia hạn' }}</p>
+                        {{-- Gửi PATCH đến ReminderController::update() để lưu mốc nhắc. --}}
                         <form class="reminder-form" method="post" action="{{ route('customer.reminders.update', $subscription) }}">
                             @csrf @method('PATCH')
                             <label>Nhắc trước (ngày) <input type="number" min="0" max="90" name="reminder_days" value="{{ $subscription->reminder_days }}"></label>
                             <button class="primary">Lưu mốc</button>
                         </form>
                         @if ($url = $subscription->cancellationUrl())
+                            {{-- Mở đường dẫn bên ngoài trong tab mới. --}}
                             <a class="customer-cancel" href="{{ $url }}" target="_blank" rel="noopener noreferrer">Hướng dẫn hoặc trang hủy chính thức</a>
                         @endif
                     </article>
@@ -61,6 +65,7 @@
         <section class="panel operation-panel">
             <header><h2>Thêm hóa đơn cần bóc tách</h2></header>
             @if (auth()->user()->inbound_email_alias)<p class="inset-note">Email chuyển tiếp: {{ auth()->user()->inbound_email_alias }}</p>@endif
+            {{-- Gửi POST đến InvoiceController::submit() để tiếp nhận hóa đơn. --}}
             <form class="fields editor" method="post" enctype="multipart/form-data" action="{{ route('customer.invoice') }}">@csrf
                 <label class="wide">Văn bản hóa đơn <textarea name="text" maxlength="10000">{{ old('text') }}</textarea></label>
                 <label class="wide">Ảnh hóa đơn <input type="file" name="image" accept="image/png,image/jpeg,image/webp"></label>
@@ -78,6 +83,7 @@
                         @endif
                         <div><h3>{{ $notice->title }}</h3><p>{{ $notice->body }}</p><small>{{ $notice->created_at?->format('d/m/Y H:i') }}</small></div>
                         @if ($notice->action_url)
+                            {{-- Mở đường dẫn bên ngoài trong tab mới. --}}
                             <a class="secondary" href="{{ $notice->action_url }}" target="_blank" rel="noopener noreferrer">Mở trang hủy chính thức</a>
                         @endif
                     </article>

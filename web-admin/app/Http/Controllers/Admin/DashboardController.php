@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
+    // Tổng hợp số liệu để hiển thị trên trang Tổng quan.
     public function index()
     {
 

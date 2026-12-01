@@ -23,6 +23,7 @@ class User extends Authenticatable
      *
      * @return array<string, string>
      */
+    // Khai báo cách Laravel chuyển kiểu một số trường tài khoản.
     protected function casts(): array
     {
         return [
@@ -32,11 +33,13 @@ class User extends Authenticatable
         ];
     }
 
+    // Kiểm tra vai trò quản trị cấp cao.
     public function isSuperAdmin(): bool
     {
         return $this->isActiveAdministrator() && ($this->admin_level ?? 'super') === 'super';
     }
 
+    // Kiểm tra tài khoản quản trị còn hoạt động.
     public function isActiveAdministrator(): bool
     {
         return $this->role === 'admin' && (bool) $this->is_active;

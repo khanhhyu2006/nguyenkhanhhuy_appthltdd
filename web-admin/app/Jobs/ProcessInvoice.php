@@ -17,6 +17,7 @@ class ProcessInvoice implements ShouldQueue
 
     public function __construct(public int $logId, public ?string $imagePath = null, public ?string $mime = null) {}
 
+    // Bóc tách hóa đơn trong hàng đợi và lưu kết quả xử lý.
     public function handle(InvoiceParser $parser): void
     {
         $log = DB::table('ai_ingestion_logs')->find($this->logId);
@@ -41,6 +42,7 @@ class ProcessInvoice implements ShouldQueue
         ]);
     }
 
+    // Cập nhật nhật ký khi tác vụ không xử lý được.
     public function failed(?\Throwable $exception): void
     {
         DB::table('ai_ingestion_logs')->where('id', $this->logId)->where('status', 'pending')

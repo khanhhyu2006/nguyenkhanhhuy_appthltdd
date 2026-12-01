@@ -11,11 +11,13 @@ use PragmaRX\Google2FA\Google2FA;
 
 class AdminSecurityController extends Controller
 {
+    // Hiển thị bước xác minh hai lớp.
     public function challenge(Request $request)
     {
         return $request->session()->has('admin_challenge') ? view('auth.challenge') : redirect()->route('login');
     }
 
+    // Xác minh mã dùng một lần để hoàn tất đăng nhập.
     public function verify(Request $request, Google2FA $totp)
     {
         $pending = $request->session()->get('admin_challenge');
@@ -40,6 +42,7 @@ class AdminSecurityController extends Controller
         return redirect()->route('overview');
     }
 
+    // Cấp token dùng cho API quản trị.
     public function token(Request $request)
     {
         abort_unless($request->user()->isSuperAdmin() && $request->user()->totp_secret, 403);

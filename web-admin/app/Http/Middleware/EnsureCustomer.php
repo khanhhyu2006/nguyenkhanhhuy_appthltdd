@@ -8,6 +8,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsureCustomer
 {
+    // Kiểm tra phiên khách hàng trước khi mở cổng khách.
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();

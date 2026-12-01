@@ -16,6 +16,7 @@ class DeliverBillTrackNotice implements ShouldQueue
 
     public function __construct(public int $noticeId, public string $channel) {}
 
+    // Gửi nội dung thông báo theo kênh và cấu hình hiện có.
     public function handle(): void
     {
         $notice = DB::table('admin_notices')->find($this->noticeId);

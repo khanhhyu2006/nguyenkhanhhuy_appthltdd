@@ -46,6 +46,7 @@
         @endforelse
     </section>
     <section class="panel">
+        {{-- Mở danh sách danh mục hiện tại. Form GET gửi từ khóa để lọc ngay trên danh sách. --}}
         <header><h2>Tỷ giá</h2><a href="{{ route('catalog', 'rates') }}">Quản lý</a></header>
         @forelse ($rates as $rate)
             <div class="summary"><div><strong>{{ $rate->currency_code }}</strong><small>{{ $rate->source_bank }}</small></div>

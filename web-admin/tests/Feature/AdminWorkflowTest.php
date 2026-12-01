@@ -49,6 +49,9 @@ class AdminWorkflowTest extends TestCase
         $this->post('/templates', $template + ['plans_json' => '[{"name":"Gói tháng","amount":1000,"cycle":"monthly","currency":"VND"}]'])
             ->assertRedirect('/templates');
         $templateId = (int) DB::table('service_templates')->value('id');
+        $this->get('/templates/'.$templateId)->assertOk()->assertSee('Gói tháng')->assertSee('Hằng tháng');
+        $this->get('/categories/'.$id)->assertOk()->assertSee('Mẫu dịch vụ trong danh mục')->assertSee('Video Plus');
+        $this->get('/templates/999999')->assertNotFound();
         $this->delete('/templates/'.$templateId)->assertRedirect('/templates');
         $this->assertDatabaseMissing('service_templates', ['id' => $templateId]);
     }

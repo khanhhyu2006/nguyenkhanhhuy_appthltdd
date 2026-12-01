@@ -26,6 +26,7 @@
 <p class="muted dataset-description">{{ $config['description'] }}</p>
 <section class="panel">
     <header><h2>Danh sách</h2><span class="record-count">{{ number_format($rows->total(), 0, ',', '.') }} bản ghi</span></header>
+    {{-- Lọc hoặc mở lại bảng dữ liệu đang xem. --}}
     <form class="search dataset-search" method="get" action="{{ route('dataset', $section) }}">
         <input name="q" type="search" aria-label="Tìm bản ghi" placeholder="Tìm bản ghi" value="{{ $search }}" maxlength="160">
         <select name="filter" aria-label="Bộ lọc">
@@ -35,6 +36,7 @@
             @endforeach
         </select>
         <button>Lọc dữ liệu</button>
+        {{-- Lọc hoặc mở lại bảng dữ liệu đang xem. --}}
         @if ($search !== '' || $filter !== '') <a href="{{ route('dataset', $section) }}">Xóa lọc</a> @endif
     </form>
     <div class="table-wrap" tabindex="0" aria-label="Bảng {{ $config['title'] }}" role="region">
@@ -71,7 +73,9 @@
                     @else {{ $value }} @endif</td>
                 @endforeach
                 @if ($hasAction)
+                    {{-- Chi tiết mở hồ sơ khách, gói hoặc nhật ký theo loại bảng. --}}
                     <td>@if ($detailRoute)<a href="{{ route($detailRoute, $row->id) }}">Chi tiết</a>
+                    {{-- Gửi POST đến RecordController::paid() để xác nhận đã đóng. --}}
                     @elseif ($row->status === 'unpaid')<form method="post" action="{{ route('record.split.paid', $row->id) }}">@csrf<button>Xác nhận đã đóng</button></form>
                     @else Đã đóng @endif</td>
                 @endif

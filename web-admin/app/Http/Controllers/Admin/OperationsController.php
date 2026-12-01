@@ -19,6 +19,7 @@ use Illuminate\Validation\ValidationException;
 
 class OperationsController extends Controller
 {
+    // Tải trang Vận hành, gồm các mẫu thông báo và 15 cảnh báo gần nhất.
     public function index()
     {
         $audits = AdminAudit::latest('id')->paginate(20);
@@ -39,6 +40,7 @@ class OperationsController extends Controller
         return view('admin.operations.index', compact('audits', 'notices', 'cases', 'templates', 'tips', 'messages', 'renewals', 'candidates'));
     }
 
+    // Tạo cảnh báo tăng giá cho khách còn theo dõi dịch vụ đã chọn.
     public function alert(Request $request)
     {
         $data = $request->validate(['template_id' => 'required|integer|exists:service_templates,id', 'title' => 'required|string|max:120', 'body' => 'nullable|string|max:1000']);
@@ -48,9 +50,11 @@ class OperationsController extends Controller
                 ->where('subscriptions.template_id', $data['template_id'])->select('subscriptions.user_id')->distinct()->pluck('user_id');
             if ($owners->isEmpty()) throw ValidationException::withMessages(['template_id' => 'Dịch vụ này chưa có người nhận phù hợp.']);
             $template = ServiceTemplate::findOrFail($data['template_id']);
+            // Khi ô nội dung để trống, dùng mẫu tăng giá đã lưu và điền tên dịch vụ.
             $pattern = $data['body'] ?? NotificationTemplate::where('kind', 'price')->value('body') ?? 'Kiểm tra mức giá mới của {service_name}.';
             $body = strtr($pattern, ['{service_name}' => $template->name]);
             $now = now();
+            // Ghi một bản cảnh báo vào admin_notices cho từng khách phù hợp.
             foreach ($owners->chunk(100) as $chunk) {
                 AdminNotice::insert($chunk->map(fn ($id) => [
                     'user_id' => $id, 'actor_id' => $request->user()->id, 'kind' => 'price', 'title' => $data['title'],
@@ -63,6 +67,7 @@ class OperationsController extends Controller
         return back()->with('status', 'Đã lưu cảnh báo cho người dùng phù hợp.');
     }
 
+    // Lưu nội dung và trạng thái xuất bản của mẹo tiết kiệm.
     public function saveTip(Request $request, ?SavingTip $tip = null)
     {
         $data = $request->validate(['title' => 'required|string|max:120', 'body' => 'required|string|max:750',
@@ -76,6 +81,7 @@ class OperationsController extends Controller
         return back()->with('status', 'Đã lưu mẹo tiết kiệm.');
     }
 
+    // Xử lý nút Lưu mẫu: kiểm tra biến và cập nhật câu chữ theo loại thông báo.
     public function messages(Request $request)
     {
         $data = $request->validate(['renewal' => 'required|string|max:500', 'trial' => 'required|string|max:500', 'price' => 'sometimes|required|string|max:500', 'split' => 'sometimes|required|string|max:500']);
@@ -95,6 +101,7 @@ class OperationsController extends Controller
         return back()->with('status', 'Đã lưu mẫu thông báo.');
     }
 
+    // Xuất danh mục, mẫu dịch vụ và tỷ giá ra JSON.
     public function export()
     {
         $tables = [];
@@ -106,6 +113,7 @@ class OperationsController extends Controller
             ->header('Content-Disposition', 'attachment; filename="billtrack-config.json"');
     }
 
+    // Đọc bản sao JSON và khôi phục dữ liệu cấu hình.
     public function import(Request $request)
     {
         $request->validate(['backup' => 'required|file|max:2048']);

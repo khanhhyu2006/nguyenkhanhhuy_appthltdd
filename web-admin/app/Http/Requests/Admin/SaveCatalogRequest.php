@@ -8,6 +8,7 @@ use Illuminate\Validation\Validator;
 
 class SaveCatalogRequest extends FormRequest
 {
+    // Chuẩn hóa dữ liệu biểu mẫu trước khi kiểm tra.
     protected function prepareForValidation(): void
     {
         if ($this->route('id') !== null) {
@@ -15,6 +16,7 @@ class SaveCatalogRequest extends FormRequest
         }
     }
 
+    // Chọn bộ quy tắc kiểm tra theo danh mục đang sửa.
     public function rules(): array
     {
         $config = config('admin.'.$this->route('section'));
@@ -32,6 +34,7 @@ class SaveCatalogRequest extends FormRequest
         return $rules;
     }
 
+    // Kiểm tra thêm các điều kiện sau khi chạy quy tắc cơ bản.
     public function after(): array
     {
         return [function (Validator $validator): void {

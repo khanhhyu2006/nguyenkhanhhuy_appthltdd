@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Http;
 
 class ExchangeRateSync
 {
+    // Lấy tỷ giá từ nguồn cấu hình và cập nhật dữ liệu quy đổi.
     public function run(): int
     {
         $rates = Http::withOptions(['verify' => config('integrations.ca_bundle') ?: true])->timeout(12)->get('https://api.frankfurter.dev/v2/rates', [

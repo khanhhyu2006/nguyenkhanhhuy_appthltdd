@@ -43,6 +43,7 @@ Artisan::command('billtrack:remind-renewals', function (RenewalReminder $reminde
     $this->info('Đã tạo '.$reminder->generate().' thông báo nhắc hạn.');
 })->purpose('Tạo thông báo tự động theo mốc nhắc của từng gói');
 
+// Scheduler quét nhắc gia hạn mỗi 15 phút và tránh chạy chồng lượt.
 Schedule::command('billtrack:remind-renewals')->everyFifteenMinutes()->withoutOverlapping();
 
 Artisan::command('billtrack:set-customer-password {email}', function () {

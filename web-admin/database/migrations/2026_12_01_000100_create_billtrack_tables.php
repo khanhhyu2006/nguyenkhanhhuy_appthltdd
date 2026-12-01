@@ -21,6 +21,7 @@ return new class extends Migration {
             $t->id(); $t->foreignId('user_id')->constrained(); $t->string('provider_name'); $t->string('method_type', 20);
             $t->string('last_four_digits', 4)->nullable(); $t->boolean('is_locked')->default(false); $t->timestamps();
         });
+        // Gói của từng khách lưu riêng với mẫu dịch vụ để theo dõi chi phí và kỳ hạn.
         Schema::create('subscriptions', function (Blueprint $t) {
             $t->id(); $t->foreignId('user_id')->constrained(); $t->foreignId('category_id')->nullable()->constrained();
             $t->foreignId('template_id')->nullable()->constrained('service_templates'); $t->foreignId('payment_method_id')->nullable()->constrained();

@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 
 class ReminderController extends Controller
 {
+    // Tải thông báo nhắc hạn cho khách đang đăng nhập.
     public function index(Request $request)
     {
         $userId = $request->user()->id;
@@ -22,6 +23,7 @@ class ReminderController extends Controller
         return view('customer.reminders', compact('subscriptions', 'rows', 'upcoming'));
     }
 
+    // Lưu thiết lập nhắc hạn của gói thuộc tài khoản hiện tại.
     public function update(Request $request, Subscription $subscription)
     {
         abort_unless((int) $subscription->user_id === (int) $request->user()->id && !$subscription->deleted_at, 404);

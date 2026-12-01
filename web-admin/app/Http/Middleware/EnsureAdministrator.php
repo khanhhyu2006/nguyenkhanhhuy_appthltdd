@@ -8,6 +8,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsureAdministrator
 {
+    // Kiểm tra quyền truy cập trước khi mở route quản trị.
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();

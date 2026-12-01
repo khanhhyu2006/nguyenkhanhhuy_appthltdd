@@ -9,6 +9,7 @@ use Illuminate\Validation\Rule;
 
 class DatasetController extends Controller
 {
+    // Tải bảng dữ liệu theo mục quản trị đã chọn.
     public function index(Request $request, string $section)
     {
 

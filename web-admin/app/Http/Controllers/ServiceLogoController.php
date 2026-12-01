@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 
 class ServiceLogoController extends Controller
 {
+    // Trả dữ liệu kho mẫu để ứng dụng đọc qua API JSON.
     public function templates(): JsonResponse
     {
         $rows = ServiceTemplate::where('is_active', true)->orderBy('sort_order')->orderBy('id')
@@ -20,6 +21,7 @@ class ServiceLogoController extends Controller
         return response()->json(['data' => $rows]);
     }
 
+    // Trả danh sách logo dịch vụ qua API JSON.
     public function index(): JsonResponse
     {
         $services = ServiceTemplate::query()->where('is_active', true)->whereNotNull('logo_url')
