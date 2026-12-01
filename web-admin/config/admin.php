@@ -6,8 +6,8 @@ return [
     'templates' => [
         'title' => 'Mẫu dịch vụ', 'table' => 'service_templates',
         'columns' => ['name' => 'Dịch vụ', 'slug' => 'Đường dẫn', 'category_id' => 'Danh mục', 'is_active' => 'Trạng thái'],
-        'fields' => ['name' => ['Tên dịch vụ', 'text'], 'slug' => ['Đường dẫn', 'text'], 'category_id' => ['Danh mục', 'category'], 'is_active' => ['Trạng thái', 'status', 1], 'logo_url' => ['URL logo', 'url'], 'official_cancel_url' => ['URL hủy gói', 'url'], 'cancel_instructions' => ['Hướng dẫn hủy', 'textarea'], 'plans_json' => ['Các gói cước', 'plans']],
-        'rules' => ['name' => 'required|string|max:150', 'slug' => $slug, 'category_id' => 'required|integer|exists:categories,id', 'is_active' => 'required|boolean', 'logo_url' => 'nullable|url:http,https|max:500', 'official_cancel_url' => 'nullable|url:http,https|max:500', 'cancel_instructions' => 'nullable|string|max:5000', 'plans_json' => 'nullable|json|max:10000'],
+        'fields' => ['name' => ['Tên dịch vụ', 'text'], 'slug' => ['Đường dẫn', 'text'], 'category_id' => ['Danh mục', 'category'], 'is_active' => ['Trạng thái', 'status', 1], 'brand_color' => ['Màu thương hiệu', 'color', '#8b2e2e'], 'perks' => ['Quyền lợi', 'textarea'], 'logo_url' => ['Logo dịch vụ', 'logo'], 'official_cancel_url' => ['URL hủy gói', 'url'], 'cancel_instructions' => ['Hướng dẫn hủy', 'textarea'], 'sort_order' => ['Thứ tự', 'number', 0], 'plans_json' => ['Các gói cước', 'plans']],
+        'rules' => ['name' => 'required|string|max:150', 'slug' => $slug, 'category_id' => 'required|integer|exists:categories,id', 'is_active' => 'required|boolean', 'brand_color' => ['nullable', 'regex:/^#[0-9a-f]{6}$/i'], 'perks' => 'nullable|string|max:1500', 'logo_url' => 'nullable|string|service_logo|max:500', 'official_cancel_url' => 'nullable|url:http,https|max:500', 'cancel_instructions' => 'nullable|string|max:5000', 'sort_order' => 'nullable|integer|min:0|max:999999', 'plans_json' => 'nullable|json|max:10000'],
     ],
     'categories' => [
         'title' => 'Danh mục', 'table' => 'categories',

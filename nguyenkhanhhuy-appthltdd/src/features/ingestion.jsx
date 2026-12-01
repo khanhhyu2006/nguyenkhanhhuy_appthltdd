@@ -116,7 +116,7 @@ export function Templates() {
     {templates.map((template) => {
       const brand = getBrand(template.name);
       return <Section key={template.name} title={template.name}><Card>{servicePlans(template).map((item) =>
-        <Row key={item.plan} icon={LayoutGrid} mark={brand?.mark} tint={brand?.tint} title={item.plan} detail={categories[item.category]}
+        <Row key={item.plan} icon={LayoutGrid} serviceName={item.name} mark={brand?.mark} tint={brand?.tint} title={item.plan} detail={categories[item.category]}
           end={money(item.amount, item.currency)} href={{ pathname: '/ingestion', params: { template: item.name, plan: item.plan } }} />
       )}</Card></Section>;
     })}

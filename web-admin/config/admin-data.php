@@ -10,16 +10,10 @@ return [
     'subscriptions' => [
         'title' => 'Gói đăng ký', 'description' => 'Theo dõi gói định kỳ, kỳ gia hạn, thử miễn phí và cảnh báo tăng giá.',
         'table' => 'subscriptions',
-        'joins' => [['users as u', 'u.id', 'r.user_id'], ['categories as c', 'c.id', 'r.category_id'], ['payment_methods as p', 'p.id', 'r.payment_method_id']],
-        'columns' => ['service' => ['Dịch vụ', 'r.service_name'], 'plan' => ['Gói cước', 'r.plan_name'], 'user' => ['Người dùng', 'u.full_name'], 'category' => ['Danh mục', 'c.name'], 'provider' => ['Nguồn tiền', 'p.provider_name'], 'amount' => ['Giá gốc', 'r.amount'], 'currency' => ['Tiền tệ', 'r.currency'], 'amount_vnd' => ['Quy đổi VND', 'r.amount_vnd'], 'cycle' => ['Chu kỳ', 'r.billing_cycle'], 'due' => ['Gia hạn', 'r.next_billing_date'], 'trial' => ['Dùng thử', 'r.is_free_trial'], 'hike' => ['Tăng giá', 'r.price_hike_flagged'], 'status' => ['Trạng thái', 'r.status']],
+        'joins' => [['users as u', 'u.id', 'r.user_id'], ['categories as c', 'c.id', 'r.category_id'], ['service_templates as t', 't.id', 'r.template_id']],
+        'columns' => ['service' => ['Dịch vụ', 'r.service_name'], 'plan' => ['Gói cước', 'r.plan_name'], 'user' => ['Người dùng', 'u.full_name'], 'category' => ['Danh mục', 'c.name'], 'amount' => ['Giá gốc', 'r.amount'], 'currency' => ['Tiền tệ', 'r.currency'], 'amount_vnd' => ['Quy đổi VND', 'r.amount_vnd'], 'cycle' => ['Chu kỳ', 'r.billing_cycle'], 'started' => ['Bắt đầu kỳ', 'r.started_on'], 'reminder_days' => ['Nhắc trước (ngày)', 'r.reminder_days'], 'due' => ['Đến hạn', 'r.next_billing_date'], 'trial' => ['Dùng thử', 'r.is_free_trial'], 'hike' => ['Tăng giá', 'r.price_hike_flagged'], 'status' => ['Trạng thái', 'r.status']],
         'search' => ['r.service_name', 'r.plan_name', 'u.full_name', 'c.name'], 'filter' => ['r.status', ['active' => 'Đang hoạt động', 'paused' => 'Tạm dừng', 'cancelled' => 'Đã hủy', 'expired' => 'Hết hạn']],
         'exclude_deleted' => true,
-    ],
-    'payment-methods' => [
-        'title' => 'Nguồn thanh toán', 'description' => 'Xem thẻ, tài khoản và ví điện tử đã được gắn vào BillTrack.',
-        'table' => 'payment_methods', 'joins' => [['users as u', 'u.id', 'r.user_id']],
-        'columns' => ['provider' => ['Nhà cung cấp', 'r.provider_name'], 'user' => ['Người dùng', 'u.full_name'], 'type' => ['Loại', 'r.method_type'], 'ending' => ['Số cuối', 'r.last_four_digits'], 'locked' => ['Trạng thái', 'r.is_locked']],
-        'search' => ['r.provider_name', 'u.full_name', 'r.last_four_digits'], 'filter' => ['r.method_type', ['card' => 'Thẻ', 'bank' => 'Ngân hàng', 'ewallet' => 'Ví điện tử']],
     ],
     'groups' => [
         'title' => 'Nhóm chia sẻ', 'description' => 'Xem nhóm, chủ nhóm và gói đăng ký dùng chung.',
@@ -42,7 +36,7 @@ return [
     'ingestion-logs' => [
         'title' => 'Nhật ký bóc tách', 'description' => 'Theo dõi tiến độ xử lý văn bản email và ảnh hóa đơn.',
         'table' => 'ai_ingestion_logs', 'joins' => [['users as u', 'u.id', 'r.user_id'], ['subscriptions as s', 's.id', 'r.subscription_id']],
-        'columns' => ['user' => ['Người dùng', 'u.full_name'], 'service' => ['Dịch vụ', 's.service_name'], 'source' => ['Đầu vào', 'r.input_type'], 'status' => ['Trạng thái', 'r.status'], 'created' => ['Thời điểm', 'r.created_at']],
-        'search' => ['u.full_name', 's.service_name'], 'filter' => ['r.status', ['pending' => 'Chờ xử lý', 'processed' => 'Đã xử lý', 'failed' => 'Lỗi']],
+        'columns' => ['user' => ['Người dùng', 'u.full_name'], 'service' => ['Dịch vụ', 's.service_name'], 'source' => ['Đầu vào', 'r.input_type'], 'parser' => ['Bộ xử lý', 'r.parser'], 'status' => ['Trạng thái', 'r.status'], 'created' => ['Thời điểm', 'r.created_at']],
+        'search' => ['u.full_name', 's.service_name'], 'filter' => ['r.status', ['pending' => 'Chờ xử lý', 'processed' => 'Đã xử lý', 'failed' => 'Lỗi', 'needs_review' => 'Cần kiểm định']],
     ],
 ];

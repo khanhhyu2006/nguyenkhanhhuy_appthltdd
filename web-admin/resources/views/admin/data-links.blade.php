@@ -1,4 +1,5 @@
 @foreach ($sections as $item)
+    @continue(!auth()->user()->isSuperAdmin() && !in_array($item, ['users', 'templates'], true))
     @php
         $catalog = config("admin.$item");
         $title = ($catalog ?? config("admin-data.$item"))['title'];

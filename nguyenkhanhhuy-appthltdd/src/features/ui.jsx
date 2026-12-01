@@ -1,7 +1,9 @@
+import { createContext, useContext } from 'react';
 import { router, usePathname } from 'expo-router';
 import { ArrowLeft, Bell, ChevronRight, Cloud, Cpu, House, Layers, Music2, Plus, ReceiptText, Tv, Users } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ServiceLogo } from './service-logos';
 import { getBrand } from './services';
 import { cycleLabel, dateLabel, money, useBills } from './bills';
 
@@ -9,37 +11,48 @@ export const color = {
   bg: '#F9EBDD', ink: '#39251F', muted: '#785340', accent: '#8B2E2E',
   copper: '#B67F52', soft: '#F3DFCB', line: '#E5CBBA', white: '#FFF9F1',
 };
+export const tones = {
+  berry: { ink: '#8B2E2E', wash: '#F6DFD5' },
+  blue: { ink: '#224F91', wash: '#E3EDFF' },
+  violet: { ink: '#6338A2', wash: '#EEE3FC' },
+  teal: { ink: '#126557', wash: '#DDF2EA' },
+  amber: { ink: '#8A470A', wash: '#FFEDD0' },
+};
+const ScreenTone = createContext(tones.berry);
 const links = [
-  ['/', 'Tổng quan', House],
-  ['/subscriptions', 'Gói đăng ký', Layers],
-  ['/ingestion', 'Thêm gói', Plus],
-  ['/groups', 'Chia tiền', Users],
-  ['/notifications', 'Thông báo', Bell],
+  ['/', 'Tổng quan', House, tones.berry],
+  ['/subscriptions', 'Gói đăng ký', Layers, tones.blue],
+  ['/ingestion', 'Thêm gói', Plus, tones.violet],
+  ['/groups', 'Chia tiền', Users, tones.teal],
+  ['/notifications', 'Thông báo', Bell, tones.amber],
 ];
 
 export function Button({ title, href, onPress, subtle = false }) {
-  const button = <Pressable accessibilityRole={href ? 'link' : 'button'} onPress={href ? () => router.push(href) : onPress} style={({ pressed }) => [s.button, subtle && s.subtle, pressed && s.pressed]}>
-    <Text style={[s.buttonText, subtle && { color: color.accent }]}>{title}</Text>
+  const tone = useContext(ScreenTone);
+  const button = <Pressable accessibilityRole={href ? 'link' : 'button'} onPress={href ? () => router.push(href) : onPress} style={({ pressed }) => [s.button, { backgroundColor: subtle ? tone.wash : tone.ink }, pressed && s.pressed]}>
+    <Text style={[s.buttonText, subtle && { color: tone.ink }]}>{title}</Text>
   </Pressable>;
   return button;
 }
 
 export function Screen({ title, subtitle, children, action }) {
   const path = usePathname();
+  const matches = (href) => href === '/' ? path === '/' || path.startsWith('/dashboard') : path === href || path.startsWith(href + '/');
+  const tone = links.find(([href]) => matches(href))?.[3] ?? tones.violet;
   const wide = useWindowDimensions().width >= 850;
   const isMain = links.some(([href]) => href === path);
   const nav = <View style={[s.nav, wide && s.sideNav]}>
-    {links.map(([href, label, Icon]) => {
-      const active = href === '/' ? path === '/' || path.startsWith('/dashboard') : path.startsWith(href);
+    {links.map(([href, label, Icon, navTone]) => {
+      const active = matches(href);
       return (
-        <Pressable key={href} onPress={() => router.replace(href)} accessibilityRole="link" accessibilityState={{ selected: active }} style={StyleSheet.flatten([s.navItem, wide && s.sideItem, active && s.selected])}>
-          <Icon size={19} color={active ? color.accent : color.muted} />
-          <Text style={[s.navText, wide && { fontSize: 14 }, active && { color: color.accent }]}>{label}</Text>
+        <Pressable key={href} onPress={() => router.replace(href)} accessibilityRole="link" accessibilityState={{ selected: active }} style={StyleSheet.flatten([s.navItem, wide && s.sideItem, active && { backgroundColor: navTone.wash }])}>
+          <Icon size={19} color={navTone.ink} />
+          <Text style={[s.navText, wide && { fontSize: 14 }, active && { color: navTone.ink }]}>{label}</Text>
         </Pressable>
       );
     })}
   </View>;
-  return <SafeAreaView style={s.safe}>
+  return <ScreenTone.Provider value={tone}><SafeAreaView style={s.safe}>
     <View style={s.header}>
       <Pressable onPress={() => router.replace('/')} style={s.brand} accessibilityRole="link">
         <View style={s.logo}><ReceiptText size={21} color="white" /></View>
@@ -52,28 +65,30 @@ export function Screen({ title, subtitle, children, action }) {
       <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent} keyboardShouldPersistTaps="handled">
         <View style={s.content}>
           {!isMain && <Pressable accessibilityRole="button" style={s.back} onPress={() => router.canGoBack() ? router.back() : router.replace('/')}><ArrowLeft size={18} color={color.accent} /><Text style={s.backText}>Quay lại</Text></Pressable>}
-          <View style={s.heading}><View style={s.titleBlock}><Text accessibilityRole="header" style={s.title}>{title}</Text>{subtitle ? <Text style={s.subtitle}>{subtitle}</Text> : null}</View>{action}</View>
+          <View style={s.heading}><View style={s.titleBlock}><Text accessibilityRole="header" style={[s.title, { color: tone.ink }]}>{title}</Text>{subtitle ? <Text style={s.subtitle}>{subtitle}</Text> : null}</View>{action}</View>
           {children}
         </View>
       </ScrollView>
     </View>
     {!wide && nav}
-  </SafeAreaView>;
+  </SafeAreaView></ScreenTone.Provider>;
 }
 
 export function Card({ children, style }) {
   return <View style={[s.card, style]}>{children}</View>;
 }
 export function Section({ title, action, children }) {
+  const tone = useContext(ScreenTone);
   return <View style={s.section}>
-    <View style={s.sectionHead}><Text accessibilityRole="header" style={s.sectionTitle}>{title}</Text>{action}</View>
+    <View style={s.sectionHead}><Text accessibilityRole="header" style={[s.sectionTitle, { color: tone.ink }]}>{title}</Text>{action}</View>
     {children}
   </View>;
 }
-export function Row({ title, detail, end, href, mark, badge, icon: Icon = ChevronRight, tint = color.accent, background = color.soft }) {
+export function Row({ title, detail, end, href, mark, badge, badgeTone = tones.amber, serviceName, icon: Icon = ChevronRight, tint = color.accent, background = color.soft }) {
+  const fallback = mark ? <Text style={{ color: tint, fontWeight: '900' }}>{mark}</Text> : <Icon size={20} color={tint} />;
   const body = <>
-    <View style={[s.icon, { backgroundColor: background }]}>{mark ? <Text style={{ color: tint, fontWeight: '900' }}>{mark}</Text> : <Icon size={20} color={tint} />}</View>
-    <View style={s.rowLabel}><Text style={s.rowTitle}>{title}</Text>{detail ? <Text style={s.muted}>{detail}</Text> : null}{badge ? <Text style={s.badge}>{badge}</Text> : null}</View>
+    <View style={[s.icon, { backgroundColor: background }]}>{serviceName ? <ServiceLogo name={serviceName} fallback={fallback} /> : fallback}</View>
+    <View style={s.rowLabel}><Text style={s.rowTitle}>{title}</Text>{detail ? <Text style={s.muted}>{detail}</Text> : null}{badge ? <Text style={[s.badge, { color: badgeTone.ink, backgroundColor: badgeTone.wash }]}>{badge}</Text> : null}</View>
     {end != null && end !== '' ? <Text style={s.rowEnd}>{end}</Text> : null}
     {href && <ChevronRight size={16} color={color.muted} />}
   </>;
@@ -85,8 +100,9 @@ export function BillRow({ bill, showPayment = false }) {
   const brand = getBrand(bill.name);
   const payment = paymentMethods.find((method) => method.id === bill.payment);
   const [icon, tint, background] = serviceIcons[bill.category] ?? serviceIcons[0];
-  return <Row icon={icon} mark={brand?.mark} tint={brand?.tint ?? tint} background={background} title={bill.name}
-    badge={bill.oldPrice != null && bill.amount > bill.oldPrice ? 'Tăng giá' : undefined}
+  return <Row icon={icon} serviceName={bill.name} mark={brand?.mark} tint={brand?.tint ?? tint} background={background} title={bill.name}
+    badge={bill.status === 'cancelled' ? 'Đã hủy' : bill.status === 'paused' ? 'Tạm dừng' : bill.trial ? 'Dùng thử' : bill.oldPrice != null && bill.amount > bill.oldPrice ? 'Tăng giá' : undefined}
+    badgeTone={bill.status === 'cancelled' ? tones.berry : bill.status === 'paused' ? tones.violet : bill.trial ? tones.teal : tones.amber}
     detail={[bill.trial ? 'Dùng thử' : bill.plan || cycleLabel(bill), dateLabel(bill.next), showPayment ? (payment?.name ?? 'Chưa có nguồn thanh toán') : null].filter(Boolean).join(' · ')}
     end={money(bill.amount, bill.currency)} href={{ pathname: '/subscriptions/[id]', params: { id: bill.id } }} />;
 }
@@ -115,10 +131,8 @@ export const s = StyleSheet.create({
   navItem: { flex: 1, minHeight: 50, borderRadius: 11, alignItems: 'center', justifyContent: 'center', gap: 4 },
   sideItem: { flex: 0, flexDirection: 'row', justifyContent: 'flex-start', paddingHorizontal: 12, gap: 11 },
   navText: { fontSize: 10, fontWeight: '700', color: color.muted, textAlign: 'center' },
-  selected: { backgroundColor: color.soft },
   button: { paddingHorizontal: 15, paddingVertical: 11, borderRadius: 10, backgroundColor: color.accent, alignItems: 'center', justifyContent: 'center', minHeight: 42 },
   buttonText: { fontSize: 13, color: color.white, fontWeight: '800' },
-  subtle: { backgroundColor: color.soft },
   pressed: { opacity: 0.76 },
   card: { backgroundColor: color.white, borderRadius: 20, borderWidth: 1, borderColor: color.line, overflow: 'hidden' },
   section: { gap: 8 },

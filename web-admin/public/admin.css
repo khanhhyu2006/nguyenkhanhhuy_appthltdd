@@ -133,3 +133,90 @@ th { background: #fcf0e4; color: var(--muted); font-size: .9rem; }
 
 .inset-note { padding: 14px 16px; color: var(--muted); }
 button[data-toggle-user] { margin-bottom: 16px; }
+
+.field-error { color: var(--accent); font-size: .9rem; margin-top: -6px; }
+
+.service-name { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.service-logo {
+  position: relative; display: inline-grid; place-items: center; flex: 0 0 38px;
+  width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 10px;
+  background: #fff; color: var(--accent); font-size: 1rem; font-weight: 800;
+}
+.service-logo img { position: absolute; inset: 0; width: 100%; height: 100%; padding: 6px; object-fit: contain; background: #fff; border-radius: inherit; }
+
+.reminder-row { align-items: center; flex-wrap: wrap; }
+.reminder-row > :first-child { flex: 1 1 220px; }
+.reminder-form { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; }
+.reminder-form label { display: grid; gap: 4px; color: var(--muted); font-size: .875rem; }
+.reminder-form input { width: 120px; }
+
+/* The administration palette is scoped to the signed-in workspace. */
+.admin-shell {
+  --base: #f5f7fc;
+  --surface: #ffffff;
+  --line: #dde4ef;
+  --ink: #1e2940;
+  --muted: #4b5b73;
+  --accent: #284e9b;
+  --copper: #5378cc;
+  background: var(--base);
+  color: var(--ink);
+}
+
+.admin-shell [data-area="users"] { --area: #284e9b; --area-wash: #eaf1ff; }
+.admin-shell [data-area="groups"] { --area: #116459; --area-wash: #e3f4ef; }
+.admin-shell [data-area="templates"] { --area: #613a92; --area-wash: #f1eafa; }
+.admin-shell [data-area="ingestion-logs"] { --area: #825017; --area-wash: #fff0d8; }
+
+.admin-shell .sidebar {
+  --surface: #54262a;
+  --line: #78434a;
+  --ink: #fffaf6;
+  --muted: #f5e4db;
+  --accent: #fff6ef;
+  --copper: #ffc69d;
+  color: var(--ink);
+}
+.admin-shell .sidebar .logo { background: #ffd9bf; color: #54262a; }
+.admin-shell .sidebar .nav-group p { color: #f2bd9c; }
+.admin-shell .sidebar nav a[aria-current] {
+  color: #fffaf6;
+  background: #82424b;
+  box-shadow: inset 3px 0 #ffc69d;
+}
+.admin-shell .sidebar nav a:hover:not([aria-current]),
+.admin-shell .sidebar button:hover { background: #6d343c; }
+.admin-shell .directory-link:hover { background: var(--area-wash, #eef3fb); }
+.admin-shell .directory-group h3 { color: var(--area, var(--muted)); }
+.admin-shell .directory-group { border-top: 3px solid var(--area, var(--line)); }
+.admin-shell .directory-link strong { color: var(--area, var(--accent)); }
+.admin-shell .hero {
+  background: radial-gradient(circle at 88% 5%, #ffffff1c 0 17%, transparent 18%),
+    linear-gradient(120deg, #203967, #3456a4 62%, #5e448d);
+}
+.admin-shell .primary:hover { background: #1c3e83; }
+.admin-shell .metric {
+  --metric-ink: #284e9b; --metric-wash: #edf3ff;
+  background: var(--metric-wash); color: var(--metric-ink);
+}
+.admin-shell .metric:nth-child(2) { --metric-ink: #116459; --metric-wash: #e6f5ef; }
+.admin-shell .metric:nth-child(3) { --metric-ink: #613a92; --metric-wash: #f3edfc; }
+.admin-shell .metric:nth-child(4) { --metric-ink: #825017; --metric-wash: #fff3df; }
+.admin-shell .metric strong { color: var(--metric-ink); }
+.admin-shell input, .admin-shell select, .admin-shell textarea { border-color: #c1cde0; background: #fdfdff; }
+.admin-shell th { background: #edf2fa; }
+.admin-shell tbody tr:nth-child(even) { background: #f8faff; }
+.admin-shell tbody tr:hover { background: #eaf1ff; }
+.admin-shell .badge { background: #edf1f8; color: #45546b; }
+.admin-shell .badge.active, .admin-shell .status { background: #e1f4ea; color: #20593d; }
+.admin-shell .badge.warning { background: #fff0d0; color: #78450b; }
+.admin-shell .badge.inactive { background: #ebedf3; color: #49556a; }
+.admin-shell .badge.attention { background: #fbe5e8; color: #8d2734; }
+.admin-shell .danger, .admin-shell .field-error { color: #962f3a; }
+
+.brand .site-brand-mark, .admin-shell .sidebar .site-brand-mark, .customer-header .site-brand-mark {
+  position: relative; flex: 0 0 40px; overflow: hidden;
+  background: var(--brand-accent); color: var(--brand-text);
+}
+.site-brand-mark img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.site-brand-name { overflow-wrap: anywhere; }

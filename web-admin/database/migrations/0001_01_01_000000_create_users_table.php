@@ -13,7 +13,12 @@ return new class extends Migration
     {
         Schema::create('users', function (Blueprint $table) {
             $table->id();
-            $table->string('name');
+            $table->string('full_name', 150);
+            $table->string('role', 15)->default('user');
+            $table->boolean('is_active')->default(true);
+            $table->string('default_currency', 3)->default('VND');
+            $table->string('ical_token', 100)->nullable()->unique();
+            $table->string('telegram_chat_id', 100)->nullable();
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');

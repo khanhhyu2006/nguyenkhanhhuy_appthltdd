@@ -5,7 +5,7 @@ import { CalendarSync, MonthCalendar } from './calendar';
 import { monthSnapshot } from './finance-metrics';
 import { addDays, daysBetween, scheduledBills } from './schedule';
 import { categories, dateLabel, money, monthly, today, useBills } from './bills';
-import { BillRow, Button, Card, Row, Screen, Section, color, s } from './ui';
+import { BillRow, Button, Card, Row, Screen, Section, color, s, tones } from './ui';
 
 export function Dashboard() {
   const { bills, charges, monthlyBudget } = useBills();
@@ -41,9 +41,9 @@ export function Dashboard() {
       <View style={d.heroDetails}><Text style={d.heroLabel}>{active.length} gói đang theo dõi</Text><Text style={d.heroLabel}>≈ {money(Math.round(forecast * 12))} / năm</Text></View>
     </View>
     <Card>
-      <Row icon={CalendarDays} title="Kỳ gia hạn còn lại tháng này" detail={snapshot.planned.length + ' kỳ · Tỷ giá mẫu'} end={money(Math.round(snapshot.upcoming))} href="/dashboard/calendar" />
-      <Row icon={Wallet} title="Đã thanh toán trong tháng" end={money(Math.round(snapshot.paid))} href="/dashboard/history" />
-      <Row icon={ChartNoAxesCombined} title="Ngân sách tháng" detail={monthlyBudget ? (budgetDiff < 0 ? 'Dự kiến vượt ' : 'Dự kiến còn ') + money(Math.abs(budgetDiff)) : 'Đặt hạn mức chi mỗi tháng'}
+      <Row icon={CalendarDays} tint={tones.blue.ink} background={tones.blue.wash} title="Kỳ gia hạn còn lại tháng này" detail={snapshot.planned.length + ' kỳ · Tỷ giá mẫu'} end={money(Math.round(snapshot.upcoming))} href="/dashboard/calendar" />
+      <Row icon={Wallet} tint={tones.teal.ink} background={tones.teal.wash} title="Đã thanh toán trong tháng" end={money(Math.round(snapshot.paid))} href="/dashboard/history" />
+      <Row icon={ChartNoAxesCombined} tint={tones.violet.ink} background={tones.violet.wash} title="Ngân sách tháng" detail={monthlyBudget ? (budgetDiff < 0 ? 'Dự kiến vượt ' : 'Dự kiến còn ') + money(Math.abs(budgetDiff)) : 'Đặt hạn mức chi mỗi tháng'}
         badge={monthlyBudget && budgetDiff < 0 ? 'Vượt ngân sách' : undefined} href="/dashboard/budget" />
     </Card>
     {snapshot.overdue.length ? <Section title="Kỳ quá hạn chưa ghi nhận"><Card>
@@ -65,9 +65,9 @@ export function Dashboard() {
       <View style={d.secondaryColumn}>
         <Section title="Phân tích">
           <Card>
-            <Row icon={ChartNoAxesCombined} title="Phân bổ chi phí" detail="Theo danh mục dịch vụ" href="/dashboard/overlap" />
-            <Row icon={ArrowUpRight} title="Giả lập tiết kiệm" detail="Ước tính khi ngừng theo dõi gói" href="/dashboard/what-if" />
-            <Row icon={CalendarDays} title="Nhắc trước kỳ hạn" detail="Quản lý tùy chọn nhắc nhở" href="/notifications/settings" />
+            <Row icon={ChartNoAxesCombined} tint={tones.violet.ink} background={tones.violet.wash} title="Phân bổ chi phí" detail="Theo danh mục dịch vụ" href="/dashboard/overlap" />
+            <Row icon={ArrowUpRight} tint={tones.teal.ink} background={tones.teal.wash} title="Giả lập tiết kiệm" detail="Ước tính khi ngừng theo dõi gói" href="/dashboard/what-if" />
+            <Row icon={CalendarDays} tint={tones.amber.ink} background={tones.amber.wash} title="Nhắc trước kỳ hạn" detail="Quản lý tùy chọn nhắc nhở" href="/notifications/settings" />
           </Card>
         </Section>
       </View>
@@ -123,7 +123,7 @@ export function Simulator() {
   const active = bills.filter((bill) => bill.status === 'active');
   const saving = active.filter((bill) => selected.includes(bill.id)).reduce((sum, bill) => sum + monthly(bill), 0);
   return <Screen title="Giả lập tiết kiệm" subtitle="Chọn các gói để tính số tiền có thể tiết kiệm.">
-    <View style={d.hero}><Text style={d.heroLabel}>Tiết kiệm ước tính mỗi năm</Text><Text style={d.amount}>{money(Math.round(saving * 12))}</Text><Text style={d.heroLabel}>{money(Math.round(saving * 36))} trong 3 năm</Text></View>
+    <View style={[d.hero, { backgroundColor: tones.teal.ink }]}><Text style={d.heroLabel}>Tiết kiệm ước tính mỗi năm</Text><Text style={d.amount}>{money(Math.round(saving * 12))}</Text><Text style={d.heroLabel}>{money(Math.round(saving * 36))} trong 3 năm</Text></View>
     <Card style={s.inset}>{active.map((bill) => {
       const checked = selected.includes(bill.id);
       return <Button key={bill.id} title={(checked ? '✓ ' : '+ ') + bill.name} subtle={!checked} onPress={() => setSelected((prev) => checked ? prev.filter((id) => id !== bill.id) : [...prev, bill.id])} />;
@@ -132,7 +132,7 @@ export function Simulator() {
 }
 
 const d = StyleSheet.create({
-  hero: { overflow: 'hidden', minHeight: 189, justifyContent: 'center', padding: 22, borderRadius: 22, backgroundColor: color.accent, gap: 8 },
+  hero: { overflow: 'hidden', minHeight: 189, justifyContent: 'center', padding: 22, borderRadius: 22, backgroundColor: '#35336A', gap: 8 },
   ring: { position: 'absolute', width: 310, height: 310, borderRadius: 160, borderWidth: 38, borderColor: '#ffffff14', right: -57, top: -100 },
   heroLabel: { color: color.bg, fontSize: 13, fontWeight: '600' },
   amount: { color: '#fff', fontSize: 39, fontWeight: '800', letterSpacing: -1.2 },

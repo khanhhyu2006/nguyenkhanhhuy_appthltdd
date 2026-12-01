@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Http\Controllers\Customer;
+
+use App\Http\Controllers\Controller;
+use App\Models\AdminNotice;
+use App\Models\Subscription;
+use Illuminate\Http\Request;
+
+class ReminderController extends Controller
+{
+    public function index(Request $request)
+    {
+        $userId = $request->user()->id;
+        $visible = Subscription::query()
+            ->where('user_id', $userId)->whereNull('deleted_at')->whereIn('status', ['active', 'paused']);
+        $upcoming = (clone $visible)->where('status', 'active')
+            ->whereBetween('next_billing_date', [today()->toDateString(), today()->addDays(7)->toDateString()])->count();
+        $subscriptions = $visible->with('template:id,official_cancel_url,logo_url,brand_color')->orderBy('next_billing_date')->paginate(12, ['*'], 'plans')->withQueryString();
+        $rows = AdminNotice::with('subscription.template:id,logo_url')->where('user_id', $userId)->latest('id')->paginate(15, ['*'], 'notices')->withQueryString();
+
+        return view('customer.reminders', compact('subscriptions', 'rows', 'upcoming'));
+    }
+
+    public function update(Request $request, Subscription $subscription)
+    {
+        abort_unless((int) $subscription->user_id === (int) $request->user()->id && !$subscription->deleted_at, 404);
+        $data = $request->validate(['reminder_days' => 'present|nullable|integer|min:0|max:90']);
+        $subscription->forceFill(['reminder_days' => $data['reminder_days']])->save();
+
+        return redirect()->route('customer.reminders')->with('status', 'Đã lưu mốc nhắc cho '.$subscription->service_name.'.');
+    }
+}
