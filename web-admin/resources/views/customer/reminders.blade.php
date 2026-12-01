@@ -26,6 +26,23 @@
         </div>
         @if (session('status'))<p class="status" role="status">{{ session('status') }}</p>@endif
         @include('admin.errors')
+        <section class="panel operation-panel">
+            <header><h2>Gửi gói đã đăng ký</h2></header>
+            <form class="fields editor" method="post" action="{{ route('customer.subscription.submit') }}">
+                @csrf
+                @include('components.subscription-fields')
+                <div class="wide"><button class="primary">Gửi admin duyệt</button></div>
+            </form>
+        </section>
+        @if ($pending->total())
+            <section class="panel operation-panel">
+                <header><h2>Gói chờ duyệt ({{ $pending->total() }})</h2></header>
+                @foreach ($pending as $plan)
+                    <div class="summary"><strong>{{ $plan->service_name }}</strong><span class="badge">Chờ duyệt</span></div>
+                @endforeach
+                @include('admin.pagination', ['rows' => $pending])
+            </section>
+        @endif
         <section class="customer-section" id="customer-plans" aria-labelledby="customer-plans-title">
             <h2 id="customer-plans-title">Gói của tôi</h2>
             <p class="muted">Nhập từ 0 đến 90 ngày. Nhập 0 để nhắc đúng ngày, hoặc để trống để tắt nhắc tự động.</p>

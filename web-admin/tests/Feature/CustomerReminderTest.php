@@ -12,6 +12,32 @@ class CustomerReminderTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_customer_submission_becomes_manageable_only_after_admin_approval(): void
+    {
+        $customer = User::factory()->create()->refresh();
+        $admin = User::factory()->create(['role' => 'admin'])->refresh();
+
+        $this->actingAs($customer)->post('/customer/subscriptions', [
+            'service_name' => 'Gói kiểm thử', 'amount' => 59000, 'currency' => 'VND',
+            'started_on' => today()->toDateString(), 'billing_cycle' => 'weekly', 'reminder_days' => 7,
+            'user_id' => $admin->id, 'status' => 'active',
+        ])->assertRedirect('/customer/reminders');
+        $id = DB::table('subscriptions')->where('user_id', $customer->id)->value('id');
+        $this->assertDatabaseHas('subscriptions', ['id' => $id, 'user_id' => $customer->id, 'status' => 'pending']);
+        $this->get('/customer/reminders')->assertOk()->assertSee('Chờ duyệt')->assertDontSee('Lưu mốc');
+        $this->patch("/customer/subscriptions/{$id}/reminder", ['reminder_days' => 3])->assertNotFound();
+        $this->post("/subscriptions/{$id}/approve")->assertForbidden();
+        $this->artisan('billtrack:remind-renewals')->assertExitCode(0);
+        $this->assertDatabaseMissing('admin_notices', ['subscription_id' => $id]);
+
+        $this->actingAs($admin)->get('/data/subscriptions?filter=pending')->assertOk()->assertSee('Gói kiểm thử');
+        $this->post("/subscriptions/{$id}/approve")->assertRedirect("/subscriptions/{$id}");
+        $this->post("/subscriptions/{$id}/approve")->assertRedirect("/subscriptions/{$id}");
+        $this->assertDatabaseHas('subscriptions', ['id' => $id, 'status' => 'active']);
+        $this->assertSame(1, DB::table('admin_audits')->where('action', 'Duyệt gói đăng ký')->count());
+        $this->actingAs($customer)->get('/customer/reminders')->assertOk()->assertSee('Lưu mốc');
+    }
+
     public function test_customer_can_choose_a_reminder_and_only_receive_own_notices(): void
     {
         $customer = User::factory()->create(['password' => Hash::make('test-password')])->refresh();

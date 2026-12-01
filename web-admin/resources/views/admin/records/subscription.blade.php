@@ -16,8 +16,14 @@
     } }}</strong></div>
     <div class="summary"><span>Khách nhận thông báo</span><div><strong>{{ $owner->full_name }}</strong><small>{{ $owner->email }}</small></div></div>
     <div class="summary"><span>Nhắc hạn kỳ này</span><strong>{{ $reminder ? 'Đã tạo · '.$reminder->created_at?->format('d/m/Y H:i') : 'Chưa tạo' }}</strong></div>
-    <div class="summary"><span>Trạng thái</span><strong>{{ ['active'=>'Đang theo dõi','paused'=>'Tạm dừng','cancelled'=>'Đã hủy','expired'=>'Hết hạn'][$subscription->status] ?? $subscription->status }}</strong></div>
+    <div class="summary"><span>Trạng thái</span><strong>{{ ['pending'=>'Chờ duyệt','active'=>'Đang theo dõi','paused'=>'Tạm dừng','cancelled'=>'Đã hủy','expired'=>'Hết hạn'][$subscription->status] ?? $subscription->status }}</strong></div>
     <div class="actions inset-note">
+        @if ($subscription->status === 'pending')
+            {{-- Gửi POST đến SubscriptionController::approve() và trở về chi tiết gói. --}}
+            <form method="post" action="{{ route('subscription.approve', $subscription) }}">@csrf
+                <button class="primary">Duyệt gói đăng ký</button>
+            </form>
+        @endif
         {{-- Mở biểu mẫu sửa thông tin gói. --}}
         <a class="secondary" href="{{ route('subscription.edit', $subscription) }}">Sửa thông tin gói</a>
         @if ($url = $subscription->cancellationUrl())

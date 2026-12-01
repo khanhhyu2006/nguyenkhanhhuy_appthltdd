@@ -22,6 +22,7 @@ Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 Route::get('/customer/login', [LoginController::class, 'customerLoginForm'])->name('customer.login');
 Route::post('/customer/login', [LoginController::class, 'customerLogin'])->middleware('throttle:6,1');
 Route::middleware(EnsureCustomer::class)->prefix('customer')->group(function (): void {
+    Route::post('/subscriptions', [SubscriptionController::class, 'submit'])->middleware('throttle:10,1')->name('customer.subscription.submit');
     Route::post('/invoices', [\App\Http\Controllers\Customer\InvoiceController::class, 'submit'])->middleware('throttle:10,1')->name('customer.invoice');
     Route::get('/reminders', [ReminderController::class, 'index'])->name('customer.reminders');
     Route::patch('/subscriptions/{subscription}/reminder', [ReminderController::class, 'update'])->name('customer.reminders.update');
@@ -51,6 +52,7 @@ Route::middleware(EnsureAdministrator::class)->group(function (): void {
     Route::get('/subscriptions/{subscription}/edit', [SubscriptionController::class, 'edit'])->name('subscription.edit');
     Route::patch('/subscriptions/{subscription}', [SubscriptionController::class, 'update'])->name('subscription.update');
     Route::get('/subscriptions/{subscription}', [RecordController::class, 'subscription'])->name('record.subscription');
+    Route::post('/subscriptions/{subscription}/approve', [SubscriptionController::class, 'approve'])->name('subscription.approve');
     Route::post('/subscriptions/{subscription}/cancel', [RecordController::class, 'cancel'])->name('record.subscription.cancel');
     Route::patch('/subscriptions/{subscription}/reminder', [RecordController::class, 'updateReminder'])->name('record.subscription.reminder');
     Route::post('/subscriptions/{subscription}/remind', [RecordController::class, 'remind'])->name('record.subscription.remind');

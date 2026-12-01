@@ -1,6 +1,7 @@
 @extends('admin.shell')
 @section('title', 'Vận hành')
 @section('content')
+<div class="page-actions"><a class="primary" href="{{ route('dataset', ['section' => 'subscriptions', 'filter' => 'pending']) }}">Gói đăng ký chờ duyệt</a></div>
 <div class="overview-grid">
     <section class="panel operation-panel"><header><h2>Gói đến hạn trong 7 ngày</h2></header>
         @forelse ($renewals as $row)
@@ -36,6 +37,9 @@
         <label>Mẫu dịch vụ<select name="template_id" required><option value="">Chọn dịch vụ</option>
             @foreach ($templates as $template)<option value="{{ $template->id }}" @selected((string) old('template_id') === (string) $template->id)>{{ $template->name }}</option>@endforeach
         </select></label>
+        <label>Gói cước bị tăng giá <input name="plan_name" value="{{ old('plan_name') }}" maxlength="255" placeholder="Ví dụ: Family">
+            <small>Nhập đúng tên gói cước. Để trống nếu toàn bộ gói của dịch vụ đều tăng giá.</small>
+        </label>
         <label>Tiêu đề <input name="title" value="{{ old('title') }}" maxlength="120" required></label>
         <label class="wide">Nội dung <textarea name="body" maxlength="1000" placeholder="Để trống để dùng mẫu cảnh báo tăng giá">{{ old('body') }}</textarea></label>
         <div class="wide"><button class="primary">Lưu cảnh báo cho người đăng ký</button></div>

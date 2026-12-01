@@ -43,16 +43,21 @@ class OperationsController extends Controller
     // Tạo cảnh báo tăng giá cho khách còn theo dõi dịch vụ đã chọn.
     public function alert(Request $request)
     {
-        $data = $request->validate(['template_id' => 'required|integer|exists:service_templates,id', 'title' => 'required|string|max:120', 'body' => 'nullable|string|max:1000']);
+        $data = $request->validate(['template_id' => 'required|integer|exists:service_templates,id', 'plan_name' => 'nullable|string|max:255', 'title' => 'required|string|max:120', 'body' => 'nullable|string|max:1000']);
         DB::transaction(function () use ($request, $data): void {
             $owners = Subscription::whereNull('subscriptions.deleted_at')->where('subscriptions.status', 'active')
                 ->join('users', 'users.id', '=', 'subscriptions.user_id')->where('users.is_active', true)
-                ->where('subscriptions.template_id', $data['template_id'])->select('subscriptions.user_id')->distinct()->pluck('user_id');
-            if ($owners->isEmpty()) throw ValidationException::withMessages(['template_id' => 'Dịch vụ này chưa có người nhận phù hợp.']);
+                ->where('subscriptions.template_id', $data['template_id'])
+                ->when(isset($data['plan_name']), fn ($query) => $query->whereRaw(
+                    'LOWER(TRIM(subscriptions.plan_name)) = ?', [mb_strtolower(trim($data['plan_name']))]
+                ))
+                ->select('subscriptions.user_id')->distinct()->pluck('user_id');
+            if ($owners->isEmpty()) throw ValidationException::withMessages(['template_id' => 'Dịch vụ hoặc gói cước này chưa có người nhận phù hợp.']);
             $template = ServiceTemplate::findOrFail($data['template_id']);
             // Khi ô nội dung để trống, dùng mẫu tăng giá đã lưu và điền tên dịch vụ.
             $pattern = $data['body'] ?? NotificationTemplate::where('kind', 'price')->value('body') ?? 'Kiểm tra mức giá mới của {service_name}.';
-            $body = strtr($pattern, ['{service_name}' => $template->name]);
+            $serviceName = isset($data['plan_name']) ? $template->name.' · '.$data['plan_name'] : $template->name;
+            $body = strtr($pattern, ['{service_name}' => $serviceName]);
             $now = now();
             // Ghi một bản cảnh báo vào admin_notices cho từng khách phù hợp.
             foreach ($owners->chunk(100) as $chunk) {

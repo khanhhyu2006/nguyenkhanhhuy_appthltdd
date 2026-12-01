@@ -12,7 +12,7 @@ return [
         'table' => 'subscriptions',
         'joins' => [['users as u', 'u.id', 'r.user_id'], ['categories as c', 'c.id', 'r.category_id'], ['service_templates as t', 't.id', 'r.template_id']],
         'columns' => ['service' => ['Dịch vụ', 'r.service_name'], 'plan' => ['Gói cước', 'r.plan_name'], 'user' => ['Người dùng', 'u.full_name'], 'category' => ['Danh mục', 'c.name'], 'amount' => ['Giá gốc', 'r.amount'], 'currency' => ['Tiền tệ', 'r.currency'], 'amount_vnd' => ['Quy đổi VND', 'r.amount_vnd'], 'cycle' => ['Chu kỳ', 'r.billing_cycle'], 'started' => ['Bắt đầu kỳ', 'r.started_on'], 'reminder_days' => ['Nhắc trước (ngày)', 'r.reminder_days'], 'due' => ['Đến hạn', 'r.next_billing_date'], 'trial' => ['Dùng thử', 'r.is_free_trial'], 'hike' => ['Tăng giá', 'r.price_hike_flagged'], 'status' => ['Trạng thái', 'r.status']],
-        'search' => ['r.service_name', 'r.plan_name', 'u.full_name', 'c.name'], 'filter' => ['r.status', ['active' => 'Đang hoạt động', 'paused' => 'Tạm dừng', 'cancelled' => 'Đã hủy', 'expired' => 'Hết hạn']],
+        'search' => ['r.service_name', 'r.plan_name', 'u.full_name', 'c.name'], 'filter' => ['r.status', ['pending' => 'Chờ duyệt', 'active' => 'Đang hoạt động', 'paused' => 'Tạm dừng', 'cancelled' => 'Đã hủy', 'expired' => 'Hết hạn']],
         'exclude_deleted' => true,
     ],
     'groups' => [

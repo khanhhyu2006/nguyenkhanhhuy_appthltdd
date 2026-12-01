@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 
 class SubscriptionController extends Controller
 {
-    private const CYCLES = ['weekly' => 'Tuần', 'monthly' => 'Tháng', 'quarterly' => 'Quý', 'yearly' => 'Năm'];
+    public const CYCLES = ['weekly' => 'Tuần', 'monthly' => 'Tháng', 'quarterly' => 'Quý', 'yearly' => 'Năm'];
 
     // Mở biểu mẫu thêm gói cho khách đã chọn.
     public function create(User $user)
@@ -45,6 +45,26 @@ class SubscriptionController extends Controller
         return $this->save($request, $user, new Subscription());
     }
 
+    // Khách chỉ có thể gửi yêu cầu cho tài khoản đang đăng nhập.
+    public function submit(Request $request)
+    {
+        return $this->save($request, $request->user(), new Subscription(), pending: true);
+    }
+
+    // Duyệt đúng một lần, đồng thời ghi nhật ký người duyệt.
+    public function approve(Request $request, Subscription $subscription)
+    {
+        DB::transaction(function () use ($request, $subscription): void {
+            $approved = Subscription::whereKey($subscription->id)->whereNull('deleted_at')
+                ->where('status', 'pending')->update(['status' => 'active']);
+            if ($approved) {
+                AuditTrail::record($request->user(), 'Duyệt gói đăng ký', '#'.$subscription->id);
+            }
+        });
+
+        return redirect()->route('record.subscription', $subscription);
+    }
+
     // Cập nhật gói theo tài khoản đang sở hữu gói.
     public function update(Request $request, Subscription $subscription)
     {
@@ -53,7 +73,7 @@ class SubscriptionController extends Controller
     }
 
     // Kiểm tra dữ liệu, tính kỳ đến hạn và quy đổi chi phí sang VND trước khi lưu.
-    private function save(Request $request, User $user, Subscription $subscription)
+    private function save(Request $request, User $user, Subscription $subscription, bool $pending = false)
     {
         $data = $request->validate([
             'template_id' => 'nullable|integer|exists:service_templates,id',
@@ -66,6 +86,9 @@ class SubscriptionController extends Controller
             'reminder_days' => 'present|nullable|integer|min:0|max:90',
         ]);
         $template = ServiceTemplate::find($data['template_id'] ?? null);
+        if ($pending && !empty($data['template_id']) && !$template?->is_active) {
+            throw ValidationException::withMessages(['template_id' => 'Mẫu dịch vụ này hiện không khả dụng.']);
+        }
         $start = Carbon::parse($data['started_on']);
         $end = match ($data['billing_cycle']) {
             'weekly' => $start->copy()->addWeek(),
@@ -91,11 +114,18 @@ class SubscriptionController extends Controller
         }
 
         // Lưu dữ liệu trong một giao dịch cơ sở dữ liệu để đảm bảo tính nhất quán và ghi lại hành động vào nhật ký kiểm toán.
-        DB::transaction(function () use ($request, $user, $subscription, $data): void {
-            $action = $subscription->exists ? 'Cập nhật gói' : 'Thêm gói';
+        if ($pending) {
+            $data['status'] = 'pending';
+        }
+        DB::transaction(function () use ($request, $user, $subscription, $data, $pending): void {
+            $action = $pending ? 'Gửi gói chờ duyệt' : ($subscription->exists ? 'Cập nhật gói' : 'Thêm gói');
             $subscription->forceFill($data + ['user_id' => $user->id])->save();
             AuditTrail::record($request->user(), $action, '#'.$subscription->id);
         });
+
+        if ($pending) {
+            return redirect()->route('customer.reminders')->with('status', 'Đã gửi gói. Bạn có thể quản lý gói sau khi admin duyệt.');
+        }
 
         return redirect()->route('record.subscription', $subscription)->with('status', 'Đã lưu thông tin gói.');
     }

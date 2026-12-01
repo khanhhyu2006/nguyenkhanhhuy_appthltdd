@@ -37,6 +37,15 @@ class AdminOperationsTest extends TestCase
         $this->get('/subscriptions/'.$subscription)->assertOk()->assertSee('Đã tạo ·')->assertDontSee('Tạo nhắc hạn cho khách này');
         $this->post('/operations/alerts', ['template_id' => $template, 'title' => 'Tăng giá', 'body' => 'Kiểm tra kỳ tiếp theo'])->assertRedirect();
         $this->assertDatabaseHas('admin_notices', ['user_id' => $owner->id, 'kind' => 'price']);
+        DB::table('subscriptions')->where('id', $subscription)->update(['plan_name' => 'Family']);
+        $other = User::factory()->create();
+        DB::table('subscriptions')->insert([
+            'user_id' => $other->id, 'template_id' => $template, 'service_name' => 'Video Plus',
+            'plan_name' => 'Individual', 'amount' => 59000, 'amount_vnd' => 59000,
+        ]);
+        $this->post('/operations/alerts', ['template_id' => $template, 'plan_name' => 'family', 'title' => 'Family tăng giá'])->assertRedirect();
+        $this->assertDatabaseHas('admin_notices', ['user_id' => $owner->id, 'title' => 'Family tăng giá']);
+        $this->assertDatabaseMissing('admin_notices', ['user_id' => $other->id, 'title' => 'Family tăng giá']);
         $this->post('/subscriptions/'.$subscription.'/split', ['name' => 'Nhóm Video', 'members' => "Anh\nBình"])->assertRedirect('/data/group-splits');
         $this->assertDatabaseHas('group_splits', ['member_name' => 'Anh', 'amount_due' => 60001]);
         $split = DB::table('group_splits')->value('id');
