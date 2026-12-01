@@ -91,6 +91,7 @@ class OperationsController extends Controller
                 throw ValidationException::withMessages([$kind => 'Có biến thông báo không được hỗ trợ.']);
             }
         }
+        // Lưu các mẫu thông báo trong một giao dịch cơ sở dữ liệu để đảm bảo tính nhất quán.
         DB::transaction(function () use ($request, $data): void {
             foreach ($data as $kind => $body) {
                 NotificationTemplate::unguarded(fn () => NotificationTemplate::updateOrCreate(['kind' => $kind], ['body' => $body]));
@@ -122,6 +123,7 @@ class OperationsController extends Controller
             throw ValidationException::withMessages(['backup' => 'Chọn tệp sao lưu BillTrack phiên bản 1.']);
         }
         $sets = [];
+        // Kiểm tra từng bảng dữ liệu trong bản sao lưu, xác thực và chuẩn bị dữ liệu để chèn hoặc cập nhật.
         foreach (['categories', 'templates', 'rates'] as $section) {
             $config = config('admin.'.$section);
             $table = $config['table'];
@@ -134,6 +136,7 @@ class OperationsController extends Controller
             if ($section === 'rates') $rules['fetched_at'] = 'required|date';
             $rules['id'] = 'required|integer|min:1';
             $ids = [];
+            // Kiểm tra từng bản ghi, xác thực và chuẩn bị dữ liệu để chèn hoặc cập nhật.
             foreach ($input as $row) {
                 if (!is_array($row)) throw ValidationException::withMessages(['backup' => 'Có bản ghi không hợp lệ.']);
                 $valid = validator($row, $rules)->validate();
@@ -144,6 +147,7 @@ class OperationsController extends Controller
             }
         }
         try {
+            // Thực hiện chèn hoặc cập nhật dữ liệu trong một giao dịch cơ sở dữ liệu để đảm bảo tính nhất quán.
             DB::transaction(function () use ($request, $sets): void {
                 foreach ($sets as $table => $rows) {
                     foreach ($rows as $row) {

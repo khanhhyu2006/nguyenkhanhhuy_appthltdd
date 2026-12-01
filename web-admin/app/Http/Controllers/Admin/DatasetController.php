@@ -24,6 +24,7 @@ class DatasetController extends Controller
         foreach ($config['joins'] ?? [] as [$table, $foreignKey, $localKey]) {
             $builder->leftJoin($table, $foreignKey, '=', $localKey);
         }
+        // Nếu cấu hình yêu cầu loại trừ các bản ghi đã xóa, thêm điều kiện vào truy vấn.
         if ($config['exclude_deleted'] ?? false) $builder->whereNull('r.deleted_at');
         if ($filter !== '') $builder->where($config['filter'][0], $filter);
         if ($search !== '') {
@@ -34,6 +35,7 @@ class DatasetController extends Controller
             });
         }
         $builder->select('r.id');
+        // Nếu mục là subscriptions, thêm cột logo_url vào truy vấn.
         if ($section === 'subscriptions') {
             $builder->addSelect('t.logo_url');
         }

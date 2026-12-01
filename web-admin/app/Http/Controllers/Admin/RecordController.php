@@ -175,6 +175,7 @@ class RecordController extends Controller
             'output' => 'nullable|required_if:decision,approved|json|max:3500',
         ]);
         $output = $values['decision'] === 'approved' ? json_decode($values['output'], true) : null;
+        // Nếu quyết định là phê duyệt, xác thực dữ liệu đầu ra đã giải mã.
         if ($values['decision'] === 'approved') {
             $output = validator(['output' => $output], [
                 'output' => 'required|array:service_name,amount,currency,next_billing_date',

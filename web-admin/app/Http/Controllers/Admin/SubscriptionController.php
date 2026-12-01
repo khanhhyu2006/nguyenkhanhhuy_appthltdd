@@ -77,6 +77,7 @@ class SubscriptionController extends Controller
             ->orderByDesc('fetched_at')->orderByDesc('id')->value('rate_to_vnd');
         if (!$rate) throw ValidationException::withMessages(['currency' => 'Chưa có tỷ giá cho loại tiền này.']);
 
+        // Nếu gói đã tồn tại và loại tiền không thay đổi, đánh dấu nếu có tăng giá.
         if ($subscription->exists && $subscription->currency === $data['currency'] && (float) $subscription->amount > 0) {
             $data['price_hike_flagged'] = (float) $data['amount'] > (float) $subscription->amount;
         }
@@ -89,6 +90,7 @@ class SubscriptionController extends Controller
             $data['next_billing_date'] = $end->toDateString();
         }
 
+        // Lưu dữ liệu trong một giao dịch cơ sở dữ liệu để đảm bảo tính nhất quán và ghi lại hành động vào nhật ký kiểm toán.
         DB::transaction(function () use ($request, $user, $subscription, $data): void {
             $action = $subscription->exists ? 'Cập nhật gói' : 'Thêm gói';
             $subscription->forceFill($data + ['user_id' => $user->id])->save();

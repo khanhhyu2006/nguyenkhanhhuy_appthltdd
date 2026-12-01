@@ -21,6 +21,7 @@ class AdminSecurityController extends Controller
     public function verify(Request $request, Google2FA $totp)
     {
         $pending = $request->session()->get('admin_challenge');
+        // Nếu không có thách thức đang chờ xử lý hoặc đã hết hạn, xóa thách thức và chuyển hướng về trang đăng nhập.
         if (!$pending || $pending['expires'] < now()->timestamp) {
             $request->session()->forget('admin_challenge');
             return redirect()->route('login');
@@ -34,6 +35,7 @@ class AdminSecurityController extends Controller
             $user->forceFill(['totp_last_step' => $step])->save();
             return $user;
         });
+        // Nếu không tìm thấy người dùng hoặc mã không hợp lệ, trả về lỗi.
         if (!$user) return back()->withErrors(['code' => 'Mã xác thực không hợp lệ hoặc đã được sử dụng.']);
         Auth::login($user);
         $request->session()->forget('admin_challenge');

@@ -41,11 +41,13 @@ class LoginController extends Controller
     private function authenticate(LoginRequest $request, bool $customer)
     {
         $credentials = $request->validated();
+        // Nếu xác thực thất bại, trả về lỗi và giữ lại email đã nhập.
         if (!Auth::attempt($credentials + ['role' => $customer ? 'user' : 'admin', 'is_active' => 1])) {
             return back()->withInput($request->only('email'))->withErrors(['email' => 'Email hoặc mật khẩu chưa đúng, hoặc tài khoản đã bị khóa.']);
         }
         $request->session()->forget('admin_verified');
         $request->session()->regenerate();
+        // Nếu là quản trị viên và có bật xác thực hai lớp, chuyển hướng đến bước xác minh.
         if (!$customer && $request->user()->totp_secret) {
             $id = $request->user()->id;
             Auth::logout();
