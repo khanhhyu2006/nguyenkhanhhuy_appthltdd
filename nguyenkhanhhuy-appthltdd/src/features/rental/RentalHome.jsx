@@ -1,21 +1,25 @@
 // App shell: keeps tenant navigation and connects each route to its page section.
 import { usePathname, router } from 'expo-router';
 import { Bell, Building2, PackageCheck } from 'lucide-react-native';
-import { useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { request } from './api/tenant-api';
+import { tenantApi } from '../../api/tenant';
 import Action from './components/Action';
 import { tabs, fees, DEMO_EMAIL, DEMO_PASSWORD, repairStatus } from './config';
 import { demoOverview } from './data/demo-overview';
 import { date, money, status, splitInvoice } from './utils';
 import s from './styles';
 
+const SESSION_KEY = 'nha-tro.tenant-session.v1';
+
 export function RentalHome({ children }) {
   const path = usePathname();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [token, setToken] = useState('');
+  const [sessionReady, setSessionReady] = useState(false);
   const [offlineDemo, setOfflineDemo] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -35,6 +39,50 @@ export function RentalHome({ children }) {
   const [communityTitle, setCommunityTitle] = useState('');
   const [communityBody, setCommunityBody] = useState('');
   const [communityPrice, setCommunityPrice] = useState('');
+
+  // Restore the tenant session after a browser/app reload. Network failures do
+  // not erase a valid local session; only an expired/revoked token does.
+  useEffect(() => {
+    let active = true;
+    async function restoreSession() {
+      try {
+        const saved = await AsyncStorage.getItem(SESSION_KEY);
+        if (!saved) return;
+        const session = JSON.parse(saved);
+        if (typeof session.token !== 'string' || !session.token) {
+          await AsyncStorage.removeItem(SESSION_KEY);
+          return;
+        }
+        if (!active) return;
+        setEmail(session.email || '');
+        setToken(session.token);
+        setOfflineDemo(Boolean(session.offlineDemo));
+        if (session.offlineDemo) {
+          setData(demoOverview());
+          return;
+        }
+        try {
+          const overview = await tenantApi.overview.get(session.token);
+          if (active) setData(overview);
+        } catch (failure) {
+          if (!active) return;
+          if (failure.status === 401) {
+            await AsyncStorage.removeItem(SESSION_KEY);
+            setToken('');
+            setData(null);
+          } else {
+            setError(failure instanceof TypeError ? 'Không kết nối được máy chủ Laravel. Phiên đăng nhập vẫn được giữ.' : failure.message);
+          }
+        }
+      } catch {
+        if (active) setError('Không thể khôi phục phiên đăng nhập đã lưu.');
+      } finally {
+        if (active) setSessionReady(true);
+      }
+    }
+    restoreSession();
+    return () => { active = false; };
+  }, []);
   const tab = tabs.find((item) => item.path === path) ?? { path, label: path === '/thong-bao' ? 'Thông báo' : 'Trang chủ' };
 
   async function run(action) {
@@ -42,12 +90,16 @@ export function RentalHome({ children }) {
     setError('');
     try { await action(); }
     catch (failure) {
-      if (failure.status === 401) { setToken(''); setData(null); }
+      if (failure.status === 401) {
+        await AsyncStorage.removeItem(SESSION_KEY);
+        setToken(''); setData(null); setOfflineDemo(false);
+      }
       setError(failure instanceof TypeError ? 'Không kết nối được máy chủ Laravel.' : failure.message);
     } finally { setBusy(false); }
   }
 
-  const load = (page = 1) => offlineDemo ? Promise.resolve() : run(async () => setData(await request('overview?page=' + page, token)));
+  const refreshOverview = async (page = 1) => setData(await tenantApi.overview.get(token, page));
+  const load = (page = 1) => offlineDemo ? Promise.resolve() : run(() => refreshOverview(page));
   const open = (next, selectedFee = null) => {
     setFee(selectedFee);
     if (path !== next) router.replace(next);
@@ -83,26 +135,30 @@ export function RentalHome({ children }) {
       {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
       {offlineDemo ? <Text style={s.demoBanner}>Chế độ demo offline · dữ liệu và thay đổi chỉ lưu tạm trên màn hình này.</Text> : null}
       {busy ? <Text style={s.muted}>Đang cập nhật…</Text> : null}
-      {!token ? <View style={s.card}>
+      {!sessionReady ? <Text style={s.muted}>Đang khôi phục phiên đăng nhập…</Text> : !token ? <View style={s.card}>
         <Text style={s.heading}>Đăng nhập</Text>
         <TextInput style={s.input} accessibilityLabel="Email" placeholder="Email người thuê" keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} />
         <TextInput style={s.input} accessibilityLabel="Mật khẩu" placeholder="Mật khẩu" secureTextEntry value={password} onChangeText={setPassword} />
         <Action label="Đăng nhập" disabled={busy || !email.trim() || !password} onPress={() => run(async () => {
+          let session;
           try {
-            const session = await request('login', '', { email: email.trim(), password });
-            setOfflineDemo(false);
-            setToken(session.token);
-            setPassword('');
-            open('/');
-            setData(await request('overview', session.token));
+            session = await tenantApi.auth.login({ email: email.trim(), password });
           } catch (failure) {
             if (!(failure instanceof TypeError) || email.trim().toLowerCase() !== DEMO_EMAIL || password !== DEMO_PASSWORD) throw failure;
+            await AsyncStorage.setItem(SESSION_KEY, JSON.stringify({ token: 'offline-demo', email: email.trim(), offlineDemo: true }));
             setOfflineDemo(true);
             setToken('offline-demo');
             setPassword('');
             open('/');
             setData(demoOverview());
+            return;
           }
+          await AsyncStorage.setItem(SESSION_KEY, JSON.stringify({ token: session.token, email: email.trim(), offlineDemo: false }));
+          setOfflineDemo(false);
+          setToken(session.token);
+          setPassword('');
+          open('/');
+          setData(await tenantApi.overview.get(session.token));
         })} />
       </View> : data ? <>
         {/* Home: rent summary and room details. */}
@@ -172,8 +228,8 @@ export function RentalHome({ children }) {
                 if (offlineDemo) {
                   setData((current) => ({ ...current, parcel_requests: [{ id: Date.now(), description, status: 'open', author_id: -1, author_name: 'Bạn', room_code: communityLease.code }, ...current.parcel_requests] }));
                 } else {
-                  await request('parcels', token, { lease_id: communityLease.id, description });
-                  setData(await request('overview', token));
+                  await tenantApi.parcels.create(token, { lease_id: communityLease.id, description });
+                  await refreshOverview();
                 }
                 setParcelDescription('');
               })} />
@@ -184,11 +240,11 @@ export function RentalHome({ children }) {
               {parcel.helper_id !== null && parcel.helper_id !== undefined ? <Text style={s.muted}>Một cư dân cùng dãy đã nhận hộ</Text> : null}
               {parcel.status === 'open' && parcel.author_id !== data.user_id ? <Action label="Mình nhận hộ" onPress={() => run(async () => {
                 if (offlineDemo) setData((current) => ({ ...current, parcel_requests: current.parcel_requests.map((item) => item.id === parcel.id ? { ...item, status: 'claimed', helper_id: -1, helper_name: 'Bạn' } : item) }));
-                else { await request('parcels/' + parcel.id + '/claim', token, {}); setData(await request('overview', token)); }
+                else { await tenantApi.parcels.claim(token, parcel.id); await refreshOverview(); }
               })} /> : null}
               {parcel.status === 'claimed' && (parcel.author_id === data.user_id || parcel.helper_id === data.user_id) ? <Action label="Xác nhận đã giao" soft onPress={() => run(async () => {
                 if (offlineDemo) setData((current) => ({ ...current, parcel_requests: current.parcel_requests.map((item) => item.id === parcel.id ? { ...item, status: 'completed' } : item) }));
-                else { await request('parcels/' + parcel.id + '/complete', token, {}); setData(await request('overview', token)); }
+                else { await tenantApi.parcels.complete(token, parcel.id); await refreshOverview(); }
               })} /> : null}
             </View>)}
             <View style={[s.card, s.postCard]}>
@@ -204,7 +260,7 @@ export function RentalHome({ children }) {
                 const isModerated = communityKind === 'roommate' || communityKind === 'sublease';
                 const newPost = { id: Date.now(), kind: communityKind, title: communityTitle.trim(), body: communityBody.trim(), price: communityPrice ? Number(communityPrice) : null, status: isModerated ? 'pending' : 'active', author_id: offlineDemo ? -1 : null, author_name: 'Bạn', room_code: communityLease.code };
                 if (offlineDemo) setData((current) => ({ ...current, community_posts: [newPost, ...current.community_posts] }));
-                else { await request('community-posts', token, { lease_id: communityLease.id, kind: communityKind, title: communityTitle.trim(), body: communityBody.trim(), price: communityPrice ? Number(communityPrice) : null }); setData(await request('overview', token)); }
+                else { await tenantApi.community.createPost(token, { lease_id: communityLease.id, kind: communityKind, title: communityTitle.trim(), body: communityBody.trim(), price: communityPrice ? Number(communityPrice) : null }); await refreshOverview(); }
                 setCommunityTitle(''); setCommunityBody(''); setCommunityPrice('');
               })} />
             </View>
@@ -220,12 +276,12 @@ export function RentalHome({ children }) {
               <Text style={s.muted}>{post.author_id === data.user_id ? 'Tin của bạn' : 'Đăng bởi cư dân cùng dãy'}</Text>
               {post.status === 'active' && post.author_id !== data.user_id && !post.joined_by_me ? <Action label={post.kind === 'group_buy' ? 'Đăng ký cùng đơn' : 'Tôi quan tâm'} soft onPress={() => run(async () => {
                 if (offlineDemo) setData((current) => ({ ...current, community_posts: current.community_posts.map((item) => item.id === post.id ? { ...item, joined_by_me: true, participants_count: (item.participants_count ?? 0) + 1 } : item) }));
-                else { await request('community-posts/' + post.id + '/join', token, {}); setData(await request('overview', token)); }
+                else { await tenantApi.community.joinPost(token, post.id); await refreshOverview(); }
               })} /> : null}
               {post.joined_by_me ? <Text style={s.selected}>Bạn đã đăng ký quan tâm</Text> : null}
               {(post.status === 'active' || post.status === 'pending') && post.author_id === data.user_id ? <Action label="Đóng tin" soft onPress={() => run(async () => {
                 if (offlineDemo) setData((current) => ({ ...current, community_posts: current.community_posts.map((item) => item.id === post.id ? { ...item, status: 'closed' } : item) }));
-                else { await request('community-posts/' + post.id + '/close', token, {}); setData(await request('overview', token)); }
+                else { await tenantApi.community.closePost(token, post.id); await refreshOverview(); }
               })} /> : null}
             </View>)}
             {!(data.community_posts ?? []).length ? <Text style={s.muted}>Chưa có bài đăng trong dãy này.</Text> : null}
@@ -252,10 +308,10 @@ export function RentalHome({ children }) {
                   setRepairDescription('');
                   return;
                 }
-                await request('repairs', token, { lease_id: selectedLease.id, title: repairTitle.trim(), description: repairDescription.trim() });
+                await tenantApi.repairs.create(token, { lease_id: selectedLease.id, title: repairTitle.trim(), description: repairDescription.trim() });
                 setRepairTitle('');
                 setRepairDescription('');
-                setData(await request('overview', token));
+                await refreshOverview();
               })} />
             </> : <Text style={s.muted}>Bạn cần có hợp đồng đang hiệu lực để báo hỏng.</Text>}
           </View>
@@ -305,9 +361,9 @@ export function RentalHome({ children }) {
                 setLeaseRequestNote('');
                 return;
               }
-              await request('lease-requests', token, { lease_id: selectedLease.id, request_type: leaseRequestType, requested_date: leaseRequestDate, note: leaseRequestNote.trim() || null });
+              await tenantApi.leaseRequests.create(token, { lease_id: selectedLease.id, request_type: leaseRequestType, requested_date: leaseRequestDate, note: leaseRequestNote.trim() || null });
               setLeaseRequestNote('');
-              setData(await request('overview', token));
+              await refreshOverview();
             })} />
             {(data.lease_requests ?? []).map((item) => <View style={s.notice} key={item.id}>
               <Text style={s.heading}>{item.request_type === 'renew' ? 'Xin gia hạn' : 'Báo trả phòng'} · {date(item.requested_date)}</Text>
@@ -316,8 +372,8 @@ export function RentalHome({ children }) {
             </View>)}
           </View> : null}
           <Action label="Đăng xuất" disabled={busy} onPress={() => run(async () => {
-            try { if (!offlineDemo) await request('logout', token, {}); }
-            finally { setToken(''); setData(null); setOfflineDemo(false); open('/'); }
+            try { if (!offlineDemo) await tenantApi.auth.logout(token); }
+            finally { await AsyncStorage.removeItem(SESSION_KEY); setToken(''); setData(null); setOfflineDemo(false); open('/'); }
           })} />
         </> : null}
       </> : null}

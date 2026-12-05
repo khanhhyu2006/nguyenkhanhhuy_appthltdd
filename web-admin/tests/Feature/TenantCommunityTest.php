@@ -23,8 +23,8 @@ class TenantCommunityTest extends TestCase
         ]);
         $authorLease = $this->lease($roomId, $author);
         $neighborLease = $this->lease($roomId, $neighbor);
-        $authorToken = $author->createToken('test', ['tenant:read'])->plainTextToken;
-        $neighborToken = $neighbor->createToken('test', ['tenant:read'])->plainTextToken;
+        $authorToken = $author->createToken('test', ['tenant:read', 'tenant:write'])->plainTextToken;
+        $neighborToken = $neighbor->createToken('test', ['tenant:read', 'tenant:write'])->plainTextToken;
         $this->assertNotSame($authorToken, $neighborToken);
 
         $this->withTenantToken($authorToken)->postJson('/api/v1/tenant/community-posts', [

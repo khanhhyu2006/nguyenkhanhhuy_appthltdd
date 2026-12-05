@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Laravel\Sanctum\PersonalAccessToken;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Limits tenant API access to active tenant accounts with the app token ability. */
+/** Limits tenant API access to active tenant accounts with a read-capable app token. */
 class EnsureTenantAccess
 {
     public function handle(Request $request, Closure $next): Response

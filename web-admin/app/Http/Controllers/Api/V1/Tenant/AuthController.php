@@ -19,7 +19,7 @@ class AuthController extends Controller
         abort_unless($user && Hash::check($data['password'], $user->password), 401, 'Email hoặc mật khẩu không đúng.');
 
         return response()->json([
-            'token' => $user->createToken('tenant-mobile', ['tenant:read'], now()->addHours(8))->plainTextToken,
+            'token' => $user->createToken('tenant-mobile', ['tenant:read', 'tenant:write'], now()->addDays(30))->plainTextToken,
         ]);
     }
 
