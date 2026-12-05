@@ -14,8 +14,6 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        // Admin accounts are created with billtrack:create-admin.
+        $this->call(RentalDemoSeeder::class);
     }
 }

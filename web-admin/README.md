@@ -1,48 +1,63 @@
-# BillTrack Web Admin
+# Hệ thống quản lý phòng trọ
 
-Ứng dụng quản trị Laravel 13 dùng Blade và MySQL. Thiết lập mặc định kết nối đến cơ sở dữ liệu billtrack_admin trên máy cục bộ. XAMPP có thể cung cấp MariaDB qua trình điều khiển MySQL của Laravel.
+Web Admin dùng Laravel 13, Blade và MySQL. App người thuê dùng Expo/React Native; hai phần hiện kết nối qua API Laravel.
 
-## Cài đặt
+## Chạy Web Admin và nạp dữ liệu mẫu
 
-Bật MySQL trong XAMPP rồi tạo cơ sở dữ liệu billtrack_admin với bảng mã utf8mb4. Từ thư mục web-admin, cài các gói bằng Composer và thực hiện:
+1. Bật MySQL trong XAMPP và tạo database `rental_management` (utf8mb4).
+2. Trong thư mục `web-admin`, cài Composer dependencies, tạo `.env` từ `.env.example` nếu chưa có, rồi chạy:
 
 ```powershell
 composer install
-Copy-Item .env.example .env
 php artisan key:generate
-php artisan migrate
-php artisan billtrack:create-admin admin@billtrack.local
+php artisan migrate --seed
 .\start-admin.cmd
 ```
 
-Nếu đã có .env, cập nhật cấu hình kết nối trong tệp hiện có. Nếu đã có tài khoản quản trị, dùng tài khoản đó. Mở [trang quản trị](http://127.0.0.1:8766/). Dự án cần PHP 8.3 trở lên và PDO MySQL.
+Mở `http://127.0.0.1:8766/`. Seeder có thể chạy lại; nó tạo/cập nhật bộ tài khoản demo và thêm dữ liệu phòng mẫu mà không xóa các phòng khác.
 
-Bộ kiểm thử sử dụng SQLite trong bộ nhớ để cách ly dữ liệu kiểm thử khỏi MySQL đang chạy.
+## Tài khoản demo
 
-## Cấu trúc
+| Khu vực | Email | Mật khẩu |
+| --- | --- | --- |
+| Admin | `admin@phongtro.local` | `Admin@PhongTro2026` |
+| App người thuê | `tenant@phongtro.local` | `NguoiThue@2026!` |
 
-- app/Http/Controllers/Auth và app/Http/Middleware kiểm tra đăng nhập và quyền quản trị.
-- app/Http/Controllers/Admin điều phối tổng quan, kho dữ liệu, chi tiết người dùng và vận hành.
-- app/Http/Requests kiểm tra biểu mẫu đăng nhập và cấu hình.
-- app/Models và database/migrations mô tả dữ liệu và các bảng.
-- resources/views chứa layout và các trang Blade.
-- public/admin.css và public/admin.js phục vụ giao diện và các thao tác biểu mẫu.
+Đây là thông tin **chỉ dùng cho máy demo/đồ án**. Không dùng các mật khẩu này trên máy chủ công khai. Tài khoản người thuê đã được liên kết với hợp đồng mẫu Dãy A, phòng P101.
 
-Nhắc hạn và cảnh báo tăng giá được ghi vào cơ sở dữ liệu. Gửi qua Telegram, thông báo trên thiết bị và bóc tách AI cần dịch vụ tích hợp riêng. Hủy theo dõi chỉ cập nhật trạng thái trong BillTrack.
+## Dữ liệu mẫu
 
-## Nhắc gia hạn tự động
+`php artisan db:seed --force` nạp 3 phòng, 2 hợp đồng, 5 phiếu thu, thông tin sổ tay phòng, một yêu cầu sửa chữa và một yêu cầu gia hạn. Các hóa đơn mẫu có nhiều kỳ để app minh họa cảnh báo tiêu thụ điện/nước tăng. Seeder giữ lại dữ liệu phòng khác trong database.
 
-Khách hàng mở http://127.0.0.1:8766/customer/login và đặt mốc nhắc riêng cho từng gói. Nếu cần đặt mật khẩu cho tài khoản mẫu đã có, chạy php artisan billtrack:set-customer-password sample-1@billtrack.example và nhập mật khẩu theo lời nhắc.
+App Expo mặc định kết nối Laravel tại `127.0.0.1:8766` trên web và `10.0.2.2:8766` trên Android Emulator. Điện thoại thật cần đặt `EXPO_PUBLIC_RENTAL_API_URL` thành địa chỉ LAN của máy tính đang chạy Laravel.
 
-Chạy start-reminders.cmd ở cửa sổ PowerShell riêng để Laravel kiểm tra mỗi 15 phút. Có thể chạy php artisan billtrack:remind-renewals để kiểm tra và tạo nhắc ngay. Trên máy chủ, thiết lập cron chạy php artisan schedule:run mỗi phút.
+## Tìm nhanh mã nguồn
 
-Thông báo được ghi vào hộp thông báo của khách hàng. Đường dẫn hủy lấy từ trường URL hủy gói trong Kho mẫu dịch vụ. Đường dẫn mở trang của nhà cung cấp để khách hàng xác nhận việc hủy theo quy trình của dịch vụ đó.
+| Đường dẫn | Chức năng |
+| --- | --- |
+| `routes/api.php` | Bảng route API tenant, đã nhóm auth, tổng quan, hỗ trợ, gói hàng và cộng đồng. |
+| `app/Http/Controllers/Api/V1/Tenant/` | Mỗi controller xử lý một nhóm API tương ứng với tên file. |
+| `app/Http/Middleware/Api/V1/EnsureTenantAccess.php` | Kiểm tra token, trạng thái tài khoản và quyền tenant trước khi vào API riêng tư. |
+| `routes/web.php` | Route giao diện admin; mỗi nhóm form trỏ tới controller tương ứng. |
+| `app/Http/Controllers/Admin/RentalController.php` | Dữ liệu dashboard và danh sách cho các mục quản trị. |
+| `app/Http/Controllers/Admin/Rental/` | Thao tác admin chia theo phòng, hợp đồng, hóa đơn, bảo trì, yêu cầu hợp đồng và duyệt tin. |
+| `resources/views/admin/rentals.blade.php` | Nội dung các mục quản trị; `shell.blade.php` là khung và sidebar. |
+| `database/migrations/` | Lịch sử thay đổi cấu trúc bảng MySQL. |
+| `database/seeders/RentalDemoSeeder.php` | Dữ liệu mẫu để thử các luồng quản trị và app người thuê. |
 
-## Bảo mật và vận hành
+### Nhóm API tenant
 
-- Thiết lập vai trò qua php artisan billtrack:admin-security EMAIL --level=super hoặc --level=moderator. Quản trị viên cũ mặc định là Super Admin. Thêm --enable-2fa để thiết lập mã từ ứng dụng xác thực. Super Admin đã bật 2FA có thể tạo token chỉ đọc cho API GET /api/v1/admin/status từ trang Cấu hình và tác vụ.
-- Chạy start-worker.cmd để xử lý hàng đợi database. Chạy start-reminders.cmd để duy trì lịch quét gia hạn. Bật BILLTRACK_EXCHANGE_SYNC=true để tự đồng bộ tỷ giá tham chiếu hằng ngày, hoặc bấm đồng bộ trong trang cấu hình.
-- Hóa đơn rõ định dạng được xử lý bằng Regex. Đặt GEMINI_API_KEY để cho phép thử Gemini với ảnh hoặc nội dung còn thiếu. Đặt BILLTRACK_INBOUND_DOMAIN và MAILGUN_WEBHOOK_SIGNING_KEY để cấp địa chỉ và xử lý yêu cầu Mailgun đã ký tại /api/v1/inbound/mailgun. Cần khai báo tuyến nhận thư tại Mailgun.
-- Giữ BILLTRACK_DELIVER_NOTICES=false cho dữ liệu mẫu. Chỉ bật khi có sự đồng ý từ người nhận và cấu hình SMTP hoặc TELEGRAM_BOT_TOKEN trên máy chủ. Ngoài các kênh này, thông báo vẫn có trong cổng khách hàng.
-- Nếu PHP báo lỗi CA trên Windows, đặt BILLTRACK_CA_BUNDLE trỏ đến tệp PEM chứa CA tin cậy của máy. Kết nối HTTPS luôn xác minh chứng chỉ.
-- API /api/v1/catalog/templates trả về kho mẫu đang mở, gồm gói cước và hướng dẫn hủy. Expo hiện dùng endpoint logo.
+Trong `routes/api.php`, giữ nguyên tiền tố `/api/v1/tenant` và sắp theo nhóm: đăng nhập/đăng xuất, tổng quan, báo sửa chữa/yêu cầu hợp đồng, Parcel Buddy, bài đăng cộng đồng. Các API cần đăng nhập được bảo vệ bởi `auth:sanctum` và `EnsureTenantAccess`.
+
+Controller tương ứng nằm trong `app/Http/Controllers/Api/V1/Tenant/`: `AuthController`, `OverviewController`, `RepairController`, `LeaseRequestController`, `ParcelRequestController`, `CommunityPostController`.
+
+### Nhóm route admin
+
+URL và tên route hiện tại được giữ nguyên. `RoomController` quản lý phòng; `LeaseController` quản lý hợp đồng/liên kết người thuê; `LeaseRequestController` phản hồi đề nghị gia hạn/trả phòng; `InvoiceController` quản lý hóa đơn; `MaintenanceController` quản lý lịch bảo trì và tiến độ báo sửa chữa; `CommunityModerationController` duyệt tin ở ghép/sang nhượng.
+
+## Kiểm tra
+
+```powershell
+php artisan test
+npx expo lint
+```

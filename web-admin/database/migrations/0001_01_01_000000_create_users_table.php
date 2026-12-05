@@ -16,12 +16,12 @@ return new class extends Migration
             $table->string('full_name', 150);
             $table->string('role', 15)->default('user');
             $table->boolean('is_active')->default(true);
-            $table->string('default_currency', 3)->default('VND');
-            $table->string('ical_token', 100)->nullable()->unique();
-            $table->string('telegram_chat_id', 100)->nullable();
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
+            $table->string('admin_level', 20)->nullable();
+            $table->text('totp_secret')->nullable();
+            $table->unsignedBigInteger('totp_last_step')->default(0);
             $table->rememberToken();
             $table->timestamps();
         });

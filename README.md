@@ -1,22 +1,91 @@
-# BillTrack
+# Hệ thống Quản lý Phòng trọ
 
-Đồ án theo dõi gói đăng ký và hóa đơn định kỳ.
+Dự án gồm app người thuê Expo/React Native và cổng quản trị Laravel + MySQL. App lấy dữ liệu qua API phiên bản `v1`; trang quản trị thao tác trực tiếp với cùng cơ sở dữ liệu.
 
-| Thư mục | Nội dung |
-| --- | --- |
-| [Ứng dụng Expo](nguyenkhanhhuy-appthltdd/) | Quản lý gói, lịch gia hạn, ngân sách, lịch sử thanh toán và chia hóa đơn. |
-| [Web Admin Laravel](web-admin/README.md) | Quản lý mẫu dịch vụ, tài khoản, nhắc hạn, hỗ trợ và kiểm định dữ liệu hóa đơn. |
+## Bản đồ thư mục
 
-## Chạy ứng dụng Expo
+```text
+nguyenkhanhhuy_appthltdd/
+├── nguyenkhanhhuy-appthltdd/       # App người thuê (Expo)
+│   ├── src/app/                    # Route Expo Router: trang chủ, hóa đơn, cộng đồng, thông báo, cá nhân
+│   └── src/features/rental/        # Mã theo chức năng của app
+│       ├── api/                    # Gọi API Laravel
+│       ├── components/             # Thành phần giao diện dùng chung
+│       ├── data/                   # Dữ liệu mẫu offline
+│       ├── RentalHome.jsx          # Điều phối màn hình và trạng thái app
+│       ├── config.js               # Tabs, danh mục và nhãn trạng thái
+│       ├── styles.js               # Style giao diện app
+│       └── utils.js                # Định dạng tiền, ngày và phép tính chia hóa đơn
+└── web-admin/                      # Laravel, API, giao diện quản trị và MySQL
+    ├── routes/api.php              # Danh sách endpoint app người thuê
+    ├── routes/web.php              # Đường dẫn trang quản trị
+    ├── app/Http/Controllers/
+    │   ├── Api/V1/Tenant/          # Controller API theo chức năng người thuê
+    │   └── Admin/Rental/           # Controller thao tác quản trị theo nhóm dữ liệu
+    ├── app/Http/Middleware/Api/V1/ # Xác thực quyền truy cập API người thuê
+    ├── resources/views/admin/      # Giao diện Laravel Blade của trang quản trị
+    ├── database/migrations/        # Cấu trúc bảng MySQL
+    └── database/seeders/           # Dữ liệu mẫu ban đầu
+```
 
-Từ thư mục nguyenkhanhhuy-appthltdd, chạy npm ci rồi npm run web để mở trên trình duyệt.
+## App người thuê
 
-## Chạy Web Admin
+| Phần | File chính | Vai trò |
+| --- | --- | --- |
+| Route | `nguyenkhanhhuy-appthltdd/src/app/` | Mỗi file là một đường dẫn Expo Router; `_layout.jsx` bọc app shell. |
+| App shell | `src/features/rental/RentalHome.jsx` | Đăng nhập, điều hướng tabs, tải dữ liệu và chọn nội dung theo route. |
+| API client | `src/features/rental/api/tenant-api.js` | Gửi request tới Laravel và gắn token Sanctum. |
+| Dữ liệu demo | `src/features/rental/data/demo-overview.js` | Nội dung mẫu để xem app khi dùng tài khoản demo mà API offline. |
+| Thành phần & style | `src/features/rental/components/`, `styles.js` | Nút dùng chung và style màn hình. |
+| Tiện ích | `src/features/rental/config.js`, `utils.js` | Tab, nhãn, định dạng ngày/tiền và chia chi phí. |
 
-Cài PHP 8.3 trở lên và Composer. Từ thư mục web-admin, chạy composer install, sao chép .env.example thành .env, chạy php artisan key:generate và chạy start-admin.cmd trên Windows.
+`src/features/rental-home.jsx` chỉ là file tương thích để `_layout.jsx` giữ nguyên đường import cũ.
 
-Bật MySQL trong XAMPP, tạo cơ sở dữ liệu billtrack_admin, chạy php artisan migrate rồi tạo tài khoản quản trị nếu cần. Xem [hướng dẫn Web Admin](web-admin/README.md).
+## API người thuê
 
-### Logo dịch vụ trên Expo
+Các URL giữ tiền tố `/api/v1/tenant`. Route được khai báo và nhóm theo chức năng trong `web-admin/routes/api.php`.
 
-Chạy Web Admin Laravel và MySQL để Expo đọc logo từ API /api/v1/catalog/logos. Expo Web trên máy phát triển dùng http://127.0.0.1:8766. Nếu mở Expo trên điện thoại qua Wi-Fi, đặt EXPO_PUBLIC_BILLTRACK_API_URL trong tệp .env.local của ứng dụng thành địa chỉ máy chạy Laravel, ví dụ http://192.168.1.20:8766. Chạy php artisan serve --host=0.0.0.0 --port=8766 trên mạng cục bộ tin cậy rồi khởi động lại Expo.
+| Method | URL | Controller | Chức năng |
+| --- | --- | --- | --- |
+| POST | `/login` | `Tenant/AuthController@login` | Đăng nhập, cấp token. |
+| POST | `/logout` | `Tenant/AuthController@logout` | Thu hồi token hiện tại. |
+| GET | `/overview` | `Tenant/OverviewController@show` | Hồ sơ thuê, hóa đơn, cảnh báo, báo hỏng và dữ liệu cộng đồng. |
+| POST | `/repairs` | `Tenant/RepairController@store` | Gửi yêu cầu sửa chữa. |
+| POST | `/lease-requests` | `Tenant/LeaseRequestController@store` | Xin gia hạn hoặc báo dự kiến trả phòng. |
+| POST | `/parcels` | `Tenant/ParcelRequestController@store` | Nhờ nhận hộ hàng. |
+| POST | `/parcels/{id}/claim` | `Tenant/ParcelRequestController@claim` | Cư dân cùng dãy nhận giúp. |
+| POST | `/parcels/{id}/complete` | `Tenant/ParcelRequestController@complete` | Xác nhận đã giao hàng. |
+| POST | `/community-posts` | `Tenant/CommunityPostController@store` | Đăng gom đơn, thanh lý, ở ghép hoặc sang nhượng. |
+| POST | `/community-posts/{id}/join` | `Tenant/CommunityPostController@join` | Đăng ký quan tâm bài đăng. |
+| POST | `/community-posts/{id}/close` | `Tenant/CommunityPostController@close` | Chủ tin đóng bài. |
+
+Các endpoint sau đăng nhập dùng middleware `EnsureTenantAccess`; lớp này kiểm tra tài khoản người thuê đang hoạt động và quyền của token.
+
+## Web Admin
+
+| Phần | File chính | Vai trò |
+| --- | --- | --- |
+| Route quản trị | `web-admin/routes/web.php` | Nối URL quản trị với controller theo chức năng. |
+| Dashboard/list | `app/Http/Controllers/Admin/RentalController.php` | Tải dữ liệu tổng quan và danh sách cho các mục quản trị. |
+| Phòng | `app/Http/Controllers/Admin/Rental/RoomController.php` | Tạo phòng, sửa sổ tay và hướng dẫn an toàn. |
+| Hợp đồng | `.../Rental/LeaseController.php`, `LeaseRequestController.php` | Quản lý hợp đồng, liên kết người thuê và phản hồi yêu cầu. |
+| Hóa đơn | `.../Rental/InvoiceController.php` | Lập hóa đơn và ghi nhận đã thu. |
+| Bảo trì | `.../Rental/MaintenanceController.php` | Lịch bảo trì và trạng thái báo hỏng. |
+| Duyệt cộng đồng | `.../Rental/CommunityModerationController.php` | Duyệt hoặc từ chối tin ở ghép/sang nhượng. |
+| Giao diện | `resources/views/admin/` | Blade hiển thị trang, sidebar và biểu mẫu. |
+| Database | `database/migrations/`, `database/seeders/` | Tạo cấu trúc MySQL và nạp dữ liệu demo. |
+
+## Chạy dự án
+
+Hướng dẫn cài đặt, database và tài khoản demo nằm trong [web-admin/README.md](web-admin/README.md). App chạy tại thư mục `nguyenkhanhhuy-appthltdd` bằng `npm run web`; Laravel chạy tại `web-admin` bằng `start-admin.cmd` trên Windows.
+
+## Kiểm tra
+
+```powershell
+# Laravel
+php artisan test
+
+# Expo
+npm run lint
+npx expo export --platform web
+```

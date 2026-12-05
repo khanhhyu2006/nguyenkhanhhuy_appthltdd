@@ -1,13 +1,7 @@
-import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { AuthProvider } from '../features/auth';
-import { ServiceLogoProvider } from '../features/service-logos';
-import { BillProvider } from '../features/bills';
-import { color } from '../features/ui';
+import { Slot } from 'expo-router';
+import { RentalHome } from '../features/rental-home';
 
+// Shared tenant shell owns the login state, tab bar, and tab content.
 export default function RootLayout() {
-  return <AuthProvider><BillProvider><ServiceLogoProvider>
-    <StatusBar style="dark" />
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }} />
-  </ServiceLogoProvider></BillProvider></AuthProvider>;
+  return <RentalHome><Slot /></RentalHome>;
 }
