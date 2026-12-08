@@ -17,6 +17,7 @@ class LinkTenantRequest extends FormRequest
     {
         return [
             'email' => ['required', 'email', 'max:191'],
+            'password' => ['nullable', 'string', 'min:8', 'max:100'],
         ];
     }
 }

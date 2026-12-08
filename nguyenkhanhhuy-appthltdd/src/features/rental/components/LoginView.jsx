@@ -27,7 +27,7 @@ export default function LoginView({ email, setEmail, password, setPassword, busy
       <View style={s.card}>
         <View style={{ gap: 4 }}>
           <Text style={s.sectionTitle}>Đăng nhập tài khoản người thuê</Text>
-          <Text style={s.muted}>Sử dụng email đã được chủ trọ liên kết với hợp đồng của bạn.</Text>
+          <Text style={s.muted}>Tài khoản do chủ trọ cấp khi bạn đăng ký thuê phòng hoặc đăng ký ở ghép.</Text>
         </View>
 
         <View style={s.fieldGroup}>

@@ -26,6 +26,7 @@ class TenantOverviewResource extends JsonResource
             'alerts' => InvoiceResource::collection($overview['alerts'])->resolve($request),
             'repairs' => RepairResource::collection($overview['repairs'])->resolve($request),
             'lease_requests' => LeaseRequestResource::collection($overview['lease_requests'])->resolve($request),
+            'deposit_transactions' => DepositTransactionResource::collection($overview['deposit_transactions'] ?? [])->resolve($request),
             'usage_alerts' => $overview['usage_alerts'],
             'community_posts' => CommunityPostResource::collection($overview['community_posts'])->resolve($request),
             'parcel_requests' => ParcelRequestResource::collection($overview['parcel_requests'])->resolve($request),

@@ -35,9 +35,32 @@ export const itemConditionLabels = Object.fromEntries(itemConditions.map((item) 
 
 export const MAX_POST_IMAGES = 4;
 
+export const paymentMethods = [
+  { key: 'bank_transfer', label: 'Chuyển khoản QR', sub: 'Quét mã ngân hàng 24/7' },
+  { key: 'momo', label: 'Ví MoMo', sub: 'Thanh toán nhanh MoMo' },
+  { key: 'vnpay', label: 'VNPay QR', sub: 'Mọi ngân hàng nội địa' },
+  { key: 'zalopay', label: 'ZaloPay', sub: 'Thanh toán ví ZaloPay' },
+];
+
+export const paymentMethodLabels = {
+  bank_transfer: 'Chuyển khoản QR',
+  momo: 'Ví MoMo',
+  vnpay: 'VNPay QR',
+  zalopay: 'ZaloPay',
+  cash: 'Tiền mặt / Chủ trọ xác nhận',
+};
+
 export const repairStatus = {
   submitted: 'Mới gửi',
   accepted: 'Đã tiếp nhận',
   scheduled: 'Thợ đang đến',
   completed: 'Đã sửa xong',
 };
+
+export const repairTimeSlots = [
+  '08:00 - 10:00',
+  '10:00 - 12:00',
+  '14:00 - 16:00',
+  '16:00 - 18:00',
+  '18:00 - 20:00',
+];

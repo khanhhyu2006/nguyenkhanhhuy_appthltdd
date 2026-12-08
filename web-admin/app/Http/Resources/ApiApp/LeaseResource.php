@@ -16,6 +16,11 @@ class LeaseResource extends JsonResource
             'starts_on' => $this->dateValue($this->starts_on),
             'ends_on' => $this->dateValue($this->ends_on),
             'deposit' => $this->deposit,
+            'deposit_balance' => (int) ($this->deposit_balance ?? $this->deposit),
+            'allow_last_month_offset' => (bool) ($this->allow_last_month_offset ?? true),
+            'move_out_notice_days' => (int) ($this->move_out_notice_days ?? 30),
+            'auto_offset_overdue' => (bool) ($this->auto_offset_overdue ?? false),
+            'overdue_offset_days' => (int) ($this->overdue_offset_days ?? 10),
             'primary_tenant_name' => $this->tenantUser?->full_name ?? $this->tenant,
             'is_primary_tenant' => (int) $this->tenant_user_id === (int) $request->user()?->id,
             'members' => LeaseMemberResource::collection($this->members

@@ -42,4 +42,54 @@ class RentalTest extends TestCase
         $this->actingAs($owner)->post("/rentals/invoices/{$id}/paid")->assertRedirect();
         $this->assertNotNull(DB::table('rental_invoices')->where('id', $id)->value('paid_at'));
     }
+
+    public function test_validation_errors_are_in_vietnamese_and_invoice_includes_room_rent(): void
+    {
+        $owner = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $this->actingAs($owner)->post('/rentals/rooms', [
+            'building' => 'Dãy V', 'code' => 'P501', 'rent' => 2800000,
+            'electricity_rate' => 3500, 'water_rate' => 15000,
+        ])->assertSessionHasNoErrors();
+        $roomId = (int) DB::table('rental_rooms')->value('id');
+        $this->post('/rentals/leases', [
+            'room_id' => $roomId, 'tenant' => 'Nguyễn Kiểm Thử',
+            'starts_on' => '2026-01-01', 'ends_on' => '2026-12-31', 'deposit' => 2800000,
+        ])->assertSessionHasNoErrors();
+        $leaseId = (int) DB::table('rental_leases')->value('id');
+
+        $invalid = $this->post('/rentals/invoices', [
+            'lease_id' => $leaseId,
+            'period' => '2026-12',
+            'due_on' => '2026-12-10',
+            'electricity' => 'abc',
+            'water' => '1.5',
+            'service_cost' => 'khong-hop-le',
+        ]);
+        $invalid->assertSessionHasErrors(['electricity', 'water', 'service_cost']);
+        $errors = session('errors')->getBag('default');
+        $this->assertStringContainsString('phải là số nguyên', $errors->first('electricity'));
+        $this->assertStringContainsString('chỉ số điện', $errors->first('electricity'));
+        $this->assertStringContainsString('phải là số nguyên', $errors->first('water'));
+        $this->assertStringContainsString('phải là số nguyên', $errors->first('service_cost'));
+
+        // Tạo phiếu thu hợp lệ phải tự cộng sẵn tiền phòng 2.800.000 đ vào tổng.
+        $created = $this->post('/rentals/invoices', [
+            'lease_id' => $leaseId,
+            'period' => '2026-12',
+            'due_on' => '2026-12-10',
+            'electricity' => 100,
+            'water' => 4,
+            'service_cost' => 90000,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertStringContainsString('2.800.000', (string) $created->getSession()->get('status'));
+        $this->assertStringContainsString('3.300.000', (string) $created->getSession()->get('status'));
+        $this->assertDatabaseHas('rental_invoices', [
+            'lease_id' => $leaseId,
+            'rent' => 2800000,
+            'electricity_cost' => 350000,
+            'water_cost' => 60000,
+            'service_cost' => 90000,
+        ]);
+    }
 }

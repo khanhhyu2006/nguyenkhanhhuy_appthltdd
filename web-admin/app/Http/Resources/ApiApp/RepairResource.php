@@ -16,6 +16,8 @@ class RepairResource extends JsonResource
             'tenant_id' => $this->tenant_id,
             'title' => $this->title,
             'description' => $this->description,
+            'preferred_date' => $this->preferred_date instanceof \DateTimeInterface ? $this->preferred_date->format('Y-m-d') : $this->preferred_date,
+            'preferred_time_slot' => $this->preferred_time_slot ?? null,
             'status' => $this->status,
             'created_at' => $this->created_at,
         ];

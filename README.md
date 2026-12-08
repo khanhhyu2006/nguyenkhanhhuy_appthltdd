@@ -11,8 +11,8 @@ nguyenkhanhhuy_appthltdd/
 │   ├── src/api/                    # HTTP client và API được nhóm theo tính năng
 │   └── src/features/rental/        # Giao diện, dữ liệu mẫu, cấu hình và tiện ích
 └── web-admin/                      # Laravel, API, giao diện quản trị và MySQL
-    ├── routes/apiApp.php           # API mà app người thuê gọi
-    ├── routes/webAdmin.php         # Đường dẫn trang quản trị
+    ├── routes/api.php              # API mà app người thuê gọi
+    ├── routes/web.php              # Đường dẫn trang quản trị
     ├── app/Http/Controllers/
     │   ├── ApiApp/                 # Controller API mà app người thuê gọi
     │   └── Admin/                  # Auth admin và quản lý thuê/phòng theo nhóm
@@ -39,7 +39,7 @@ nguyenkhanhhuy_appthltdd/
 
 ## API người thuê
 
-Các URL giữ tiền tố `/api/v1/tenant`. Route được khai báo và nhóm theo chức năng trong `web-admin/routes/apiApp.php`.
+Các URL giữ tiền tố `/api/v1/tenant`. Route được khai báo và nhóm theo chức năng trong `web-admin/routes/api.php`.
 
 | Method | URL | Controller | Chức năng |
 | --- | --- | --- | --- |
@@ -61,7 +61,7 @@ Các endpoint sau đăng nhập dùng middleware `EnsureTenantAccess`; lớp nà
 
 | Phần | File chính | Vai trò |
 | --- | --- | --- |
-| Route quản trị | `web-admin/routes/webAdmin.php` | Nối URL quản trị với controller theo chức năng. |
+| Route quản trị | `web-admin/routes/web.php` | Nối URL quản trị với controller theo chức năng. |
 | Dashboard/list | `app/Http/Controllers/Admin/Rental/DashboardController.php` | Tải dữ liệu tổng quan và danh sách cho các mục quản trị. |
 | Phòng | `app/Http/Controllers/Admin/Rental/RoomController.php` | Tạo phòng, sửa sổ tay và hướng dẫn an toàn. |
 | Hợp đồng | `.../Rental/LeaseController.php`, `LeaseRequestController.php` | Quản lý hợp đồng, liên kết người thuê và phản hồi yêu cầu. |

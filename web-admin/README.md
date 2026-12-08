@@ -36,10 +36,10 @@ App Expo mặc định kết nối Laravel tại `127.0.0.1:8000` trên web và 
 
 | Đường dẫn | Chức năng |
 | --- | --- |
-| `routes/apiApp.php` | Route API dành cho app người thuê, nhóm đăng nhập, tổng quan, hỗ trợ, gói hàng và cộng đồng. |
+| `routes/api.php` | Route API dành cho app người thuê, nhóm đăng nhập, tổng quan, hỗ trợ, gói hàng và cộng đồng. |
 | `app/Http/Controllers/ApiApp/` | Controller cho các API mà app người thuê gọi. |
 | `app/Http/Middleware/ApiApp/EnsureTenantAccess.php` | Kiểm tra token, trạng thái tài khoản và quyền tenant trước khi vào API riêng tư. |
-| `routes/webAdmin.php` | Route giao diện web admin; mỗi nhóm trang/form trỏ tới controller tương ứng. |
+| `routes/web.php` | Route giao diện web admin; mỗi nhóm trang/form trỏ tới controller tương ứng. |
 | `app/Http/Controllers/Admin/Auth/` | Đăng nhập admin và xác thực hai lớp. |
 | `app/Http/Controllers/Admin/Rental/DashboardController.php` | Dữ liệu dashboard và danh sách cho các mục quản trị. |
 | `app/Http/Controllers/Admin/Rental/` | Thao tác admin chia theo phòng, hợp đồng, hóa đơn, bảo trì, yêu cầu hợp đồng và duyệt tin. |
@@ -56,7 +56,7 @@ Trong mục **Hợp đồng thuê**, admin có thể thêm thành viên theo t�
 
 ### Nhóm API tenant
 
-Trong `routes/apiApp.php`, giữ nguyên tiền tố `/api/v1/tenant` và sắp theo nhóm: đăng nhập/đăng xuất, tổng quan, báo sửa chữa/yêu cầu hợp đồng, Parcel Buddy, bài đăng cộng đồng. Các API cần đăng nhập được bảo vệ bởi `auth:sanctum` và `EnsureTenantAccess`.
+Trong `routes/api.php`, giữ nguyên tiền tố `/api/v1/tenant` và sắp theo nhóm: đăng nhập/đăng xuất, tổng quan, báo sửa chữa/yêu cầu hợp đồng, Parcel Buddy, bài đăng cộng đồng. Các API cần đăng nhập được bảo vệ bởi `auth:sanctum` và `EnsureTenantAccess`.
 
 Controller tương ứng nằm trong `app/Http/Controllers/ApiApp/`: `AuthController`, `OverviewController`, `RepairController`, `LeaseRequestController`, `ParcelRequestController`, `CommunityPostController`.
 
@@ -85,7 +85,7 @@ web-admin/
 │   ├── factories/
 │   ├── migrations/                       # Tên có timestamp theo chuẩn Laravel
 │   └── seeders/
-├── routes/                               # webAdmin.php, apiApp.php, console.php
+├── routes/                               # web.php, api.php, console.php
 └── tests/                                # Feature và Unit
 ```
 

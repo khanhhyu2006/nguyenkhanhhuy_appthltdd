@@ -39,3 +39,16 @@ Artisan::command('rentals:create-admin {email} {--tenant : Tạo tài khoản ng
 
     return 0;
 })->purpose('Tạo tài khoản quản lý phòng trọ');
+
+// Quét toàn bộ hợp đồng bật tự động cấn trừ cọc quá hạn và ghi nhận vào sổ cái tiền cọc.
+Artisan::command('rentals:process-deposit-offsets', function (App\Services\DepositLedgerService $service) {
+    $leaseIds = DB::table('rental_leases')
+        ->where('auto_offset_overdue', true)
+        ->where('deposit_balance', '>', 0)
+        ->pluck('id')
+        ->all();
+    $count = $service->processOverdueOffsetsForLeaseIds($leaseIds);
+    $this->info("Đã tự động cấn trừ tiền cọc cho {$count} phiếu thu quá hạn.");
+
+    return 0;
+})->purpose('Tự động cấn trừ tiền cọc cho các phiếu thu trễ hạn quá quy định');

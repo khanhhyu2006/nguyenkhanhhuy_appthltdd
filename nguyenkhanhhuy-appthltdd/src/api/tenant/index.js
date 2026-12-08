@@ -1,4 +1,4 @@
-// Tenant API endpoints, grouped by feature to match Laravel routes/apiApp.php.
+// Tenant API endpoints, grouped by feature to match Laravel routes/api.php.
 import { Platform } from 'react-native';
 import { httpRequest } from '../http-client';
 
@@ -57,6 +57,9 @@ export const tenantApi = {
   },
   overview: {
     get: (token, page = 1) => get('overview', token, { page: String(page) }),
+  },
+  invoices: {
+    pay: (token, id, payload) => post(`invoices/${id}/pay`, token, payload),
   },
   repairs: {
     create: (token, payload) => post('repairs', token, payload),

@@ -190,3 +190,31 @@ input, select, textarea { width: 100%; min-width: 0; border: 1px solid #d4baa8; 
 .admin-shell .badge { background: #edf1f8; color: #45546b; }
 .admin-shell .badge.active, .admin-shell .status { background: #e1f4ea; color: #20593d; }
 .admin-shell .badge.attention { background: #fbe5e8; color: #8d2734; }
+
+.invoice-preview {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f5f9f6;
+  border: 1px solid #cfe0d6;
+}
+.invoice-preview h4 {
+  margin: 0 0 4px;
+  font-size: .95rem;
+  color: #1c5743;
+}
+.invoice-preview-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: .94rem;
+}
+.invoice-preview-total {
+  padding-top: 8px;
+  margin-top: 4px;
+  border-top: 1px solid #cfe0d6;
+  font-size: 1.05rem;
+  color: var(--accent);
+}

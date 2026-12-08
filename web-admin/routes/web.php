@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\Auth\AdminSecurityController;
 use App\Http\Controllers\Admin\Auth\LoginController;
 use App\Http\Controllers\Admin\Rental\CommunityModerationController;
 use App\Http\Controllers\Admin\Rental\DashboardController;
+use App\Http\Controllers\Admin\Rental\DepositController;
 use App\Http\Controllers\Admin\Rental\InvoiceController;
 use App\Http\Controllers\Admin\Rental\LeaseController;
 use App\Http\Controllers\Admin\Rental\LeaseMemberController;
@@ -26,14 +27,14 @@ Route::get('/', fn () => redirect()->route('rentals.index'))->name('overview');
 Route::middleware(EnsureAdministrator::class)->prefix('rentals')->name('rentals.')->group(function (): void {
     // Màn hình thêm mới và hồ sơ chi tiết riêng, tách khỏi các bảng danh sách.
     Route::get('/records/{type}/create', [RecordPageController::class, 'create'])->whereIn('type', ['room', 'lease', 'invoice', 'maintenance'])->name('record.create');
-    Route::get('/records/{type}/{record}', [RecordPageController::class, 'show'])->whereIn('type', ['room', 'lease', 'tenant', 'invoice', 'maintenance', 'repair', 'request', 'community'])->whereNumber('record')->name('record.show');
+    Route::get('/records/{type}/{record}', [RecordPageController::class, 'show'])->whereIn('type', ['room', 'lease', 'tenant', 'invoice', 'maintenance', 'repair', 'request', 'community', 'parcel'])->whereNumber('record')->name('record.show');
     Route::get('/records/{type}/{record}/edit', [RecordPageController::class, 'edit'])->whereIn('type', ['room', 'lease', 'tenant', 'invoice', 'maintenance', 'repair', 'request', 'community'])->whereNumber('record')->name('record.edit');
     Route::get('/records/{type}/{record}/delete', [RecordPageController::class, 'confirmDelete'])->whereIn('type', ['room', 'lease', 'invoice', 'maintenance'])->whereNumber('record')->name('record.delete.confirm');
 
     // Dashboard and section lists are read through the shared admin portal controller.
     Route::get('/', [DashboardController::class, 'index'])->name('index');
     Route::get('/{section}', [DashboardController::class, 'index'])
-        ->whereIn('section', ['rooms', 'tenants', 'leases', 'invoices', 'maintenance', 'repairs', 'requests', 'community'])
+        ->whereIn('section', ['rooms', 'tenants', 'leases', 'invoices', 'maintenance', 'repairs', 'requests', 'community', 'parcels'])
         ->name('section');
 
     // Rooms and tenant-facing room guide.
@@ -52,6 +53,14 @@ Route::middleware(EnsureAdministrator::class)->prefix('rentals')->name('rentals.
         ->whereNumber('lease')->whereNumber('member')->name('lease.member.leave');
     Route::post('/lease-requests/{leaseRequest}/reply', [LeaseRequestController::class, 'replyLeaseRequest'])
         ->whereNumber('leaseRequest')->name('lease-request.reply');
+
+    // Deposit ledger, manual/last-month offset, and overdue auto-offset runner.
+    Route::post('/leases/{lease}/deposit/offset', [DepositController::class, 'offsetInvoice'])
+        ->whereNumber('lease')->name('deposit.offset');
+    Route::post('/leases/{lease}/deposit/adjust', [DepositController::class, 'adjust'])
+        ->whereNumber('lease')->name('deposit.adjust');
+    Route::post('/deposits/run-overdue', [DepositController::class, 'runOverdue'])
+        ->name('deposit.run-overdue');
 
     // Monthly billing and maintenance operations.
     Route::post('/invoices', [InvoiceController::class, 'invoice'])->name('invoice');

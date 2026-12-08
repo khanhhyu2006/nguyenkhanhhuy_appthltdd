@@ -7,6 +7,7 @@ use App\Http\Resources\ApiApp\TenantOverviewResource;
 use App\Models\Lease;
 use App\Models\LeaseRequest as LeaseRequestModel;
 use App\Models\Repair;
+use App\Services\DepositLedgerService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -15,16 +16,22 @@ use Illuminate\Support\Facades\DB;
 /** Tạo dữ liệu tổng hợp cho trang chủ ứng dụng người thuê. */
 class OverviewController extends Controller
 {
-    /** Trả về hợp đồng, hóa đơn, cảnh báo, yêu cầu và nội dung cộng đồng của người thuê. */
+    public function __construct(private readonly DepositLedgerService $depositLedger) {}
+
+    /** Trả về hợp đồng, hóa đơn, cảnh báo, sổ cái cọc, yêu cầu và nội dung cộng đồng của người thuê. */
     public function show(Request $request): array
     {
         $user = $request->user();
+        $leaseIds = Lease::query()->accessibleToTenant($user->id)->pluck('id')->all();
+        $this->depositLedger->processOverdueOffsetsForLeaseIds($leaseIds);
+
         $leases = Lease::query()->with(['room', 'tenantUser', 'members.user'])->accessibleToTenant($user->id)
             ->orderByDesc('starts_on')->get();
 
         $invoiceQuery = DB::table('rental_invoices')->whereIn('lease_id', $leases->pluck('id'))
-            ->select(['id', 'lease_id', 'period', 'due_on', 'rent', 'electricity', 'water', 'electricity_cost', 'water_cost', 'service_cost', 'paid_at'])
-            ->selectRaw('rent + electricity_cost + water_cost + service_cost as total');
+            ->select(['id', 'lease_id', 'period', 'due_on', 'rent', 'electricity', 'water', 'electricity_cost', 'water_cost', 'service_cost', 'deposit_offset_amount', 'paid_at', 'payment_method', 'payment_reference', 'payment_note', 'paid_by_user_id'])
+            ->selectRaw('(rent + electricity_cost + water_cost + service_cost) as gross_total')
+            ->selectRaw('CASE WHEN (rent + electricity_cost + water_cost + service_cost) > deposit_offset_amount THEN (rent + electricity_cost + water_cost + service_cost - deposit_offset_amount) ELSE 0 END as total');
         $invoices = (clone $invoiceQuery)->orderByDesc('period')->orderByDesc('id')->paginate(20);
         $latest = (clone $invoiceQuery)->orderByDesc('period')->orderByDesc('id')->first();
         $alerts = (clone $invoiceQuery)->whereNull('paid_at')
@@ -34,6 +41,12 @@ class OverviewController extends Controller
             ->latest('id')->limit(50)->get();
         $leaseRequests = LeaseRequestModel::query()->where('tenant_id', $user->id)->whereIn('lease_id', $leases->pluck('id'))
             ->latest('id')->limit(30)->get();
+        $depositTransactions = DB::table('rental_deposit_transactions as t')
+            ->join('rental_leases as l', 'l.id', '=', 't.lease_id')
+            ->join('rental_rooms as r', 'r.id', '=', 'l.room_id')
+            ->whereIn('t.lease_id', $leases->pluck('id'))
+            ->select('t.*', 'r.code as room_code', 'r.building')
+            ->latest('t.id')->limit(50)->get();
         $usageAlerts = $this->usageAlerts($invoiceQuery, $latest);
         [$communityPosts, $parcelRequests] = $this->communityFeeds($user->id);
 
@@ -47,6 +60,7 @@ class OverviewController extends Controller
             'alerts' => $alerts,
             'repairs' => $repairs,
             'lease_requests' => $leaseRequests,
+            'deposit_transactions' => $depositTransactions,
             'usage_alerts' => $usageAlerts,
             'community_posts' => $communityPosts,
             'parcel_requests' => $parcelRequests,
@@ -69,10 +83,23 @@ class OverviewController extends Controller
             return $alerts;
         }
 
-        foreach (['electricity' => 'Điện', 'water' => 'Nước'] as $column => $label) {
+        $metrics = [
+            'electricity' => ['label' => 'Điện', 'unit' => 'kWh', 'cost_column' => 'electricity_cost'],
+            'water' => ['label' => 'Nước', 'unit' => 'm³', 'cost_column' => 'water_cost'],
+        ];
+
+        foreach ($metrics as $column => $meta) {
             $average = $previous->avg($column);
             if ($average > 0 && $latest->{$column} > $average * 1.35) {
-                $alerts[] = ['label' => $label, 'percent' => (int) round(($latest->{$column} / $average - 1) * 100)];
+                $alerts[] = [
+                    'label' => $meta['label'],
+                    'unit' => $meta['unit'],
+                    'current' => (int) $latest->{$column},
+                    'average' => (int) round($average),
+                    'cost' => (int) ($latest->{$meta['cost_column']} ?? 0),
+                    'period' => substr((string) $latest->period, 0, 7),
+                    'percent' => (int) round(($latest->{$column} / $average - 1) * 100),
+                ];
             }
         }
 

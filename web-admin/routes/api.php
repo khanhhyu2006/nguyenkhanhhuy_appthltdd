@@ -4,6 +4,7 @@
 
 use App\Http\Controllers\ApiApp\AuthController;
 use App\Http\Controllers\ApiApp\CommunityPostController;
+use App\Http\Controllers\ApiApp\InvoicePaymentController;
 use App\Http\Controllers\ApiApp\LeaseRequestController;
 use App\Http\Controllers\ApiApp\OverviewController;
 use App\Http\Controllers\ApiApp\ParcelRequestController;
@@ -31,7 +32,9 @@ Route::prefix('v1/tenant')->name('api.v1.tenant.')->group(function (): void {
             // Session lifecycle.
             Route::post('/logout', [AuthController::class, 'logout'])->name('auth.logout');
 
-            // Tenant support: maintenance reports and lease renewal / move-out requests.
+            // Tenant support: in-app rent payment, maintenance reports, and lease renewal / move-out requests.
+            Route::post('/invoices/{invoice}/pay', [InvoicePaymentController::class, 'pay'])
+                ->middleware('throttle:10,1')->whereNumber('invoice')->name('invoices.pay');
             Route::post('/repairs', [RepairController::class, 'store'])
                 ->middleware('throttle:10,1')->name('repairs.store');
             Route::post('/lease-requests', [LeaseRequestController::class, 'store'])

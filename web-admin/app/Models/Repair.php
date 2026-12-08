@@ -10,7 +10,12 @@ class Repair extends Model
 {
     protected $table = 'rental_repairs';
 
-    protected $fillable = ['lease_id', 'tenant_id', 'title', 'description', 'status'];
+    protected $fillable = ['lease_id', 'tenant_id', 'title', 'description', 'preferred_date', 'preferred_time_slot', 'status'];
+
+    protected function casts(): array
+    {
+        return ['preferred_date' => 'date'];
+    }
 
     /** Hợp đồng liên quan đến yêu cầu báo hỏng. */
     public function lease(): BelongsTo

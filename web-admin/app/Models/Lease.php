@@ -12,11 +12,20 @@ class Lease extends Model
 {
     protected $table = 'rental_leases';
 
-    protected $fillable = ['room_id', 'tenant', 'tenant_user_id', 'starts_on', 'ends_on', 'deposit'];
+    protected $fillable = [
+        'room_id', 'tenant', 'tenant_user_id', 'starts_on', 'ends_on', 'deposit',
+        'deposit_balance', 'allow_last_month_offset', 'move_out_notice_days',
+        'auto_offset_overdue', 'overdue_offset_days',
+    ];
 
     protected function casts(): array
     {
-        return ['starts_on' => 'date', 'ends_on' => 'date'];
+        return [
+            'starts_on' => 'date',
+            'ends_on' => 'date',
+            'allow_last_month_offset' => 'boolean',
+            'auto_offset_overdue' => 'boolean',
+        ];
     }
 
     /** Phòng được ghi trong hợp đồng này. */
@@ -71,5 +80,11 @@ class Lease extends Model
     public function communityPosts(): HasMany
     {
         return $this->hasMany(CommunityPost::class, 'lease_id');
+    }
+
+    /** Sổ cái biến động tiền cọc của hợp đồng. */
+    public function depositTransactions(): HasMany
+    {
+        return $this->hasMany(DepositTransaction::class, 'lease_id')->latest('id');
     }
 }

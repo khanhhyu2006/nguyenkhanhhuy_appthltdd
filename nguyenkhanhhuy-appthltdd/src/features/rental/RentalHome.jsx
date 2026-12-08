@@ -23,6 +23,7 @@ import FinanceSection from './components/FinanceSection';
 import HomeSection from './components/HomeSection';
 import LoginView from './components/LoginView';
 import NoticesSection from './components/NoticesSection';
+import PaymentModal from './components/PaymentModal';
 import ProfileSection from './components/ProfileSection';
 import { tabs } from './config';
 import s from './styles';
@@ -44,9 +45,12 @@ export function RentalHome({ children }) {
   const [refreshing, setRefreshing] = useState(false);
 
   const [fee, setFee] = useState(null);
+  const [payingInvoice, setPayingInvoice] = useState(null);
   const [repairLease, setRepairLease] = useState(null);
   const [repairTitle, setRepairTitle] = useState('');
   const [repairDescription, setRepairDescription] = useState('');
+  const [repairPreferredDate, setRepairPreferredDate] = useState('');
+  const [repairPreferredTimeSlot, setRepairPreferredTimeSlot] = useState('');
   const [roommates, setRoommates] = useState('');
   const [daysPresent, setDaysPresent] = useState('');
   const [leaseRequestType, setLeaseRequestType] = useState('renew');
@@ -303,15 +307,19 @@ export function RentalHome({ children }) {
   function handleCreateRepair() {
     if (!selectedLease) return;
     run(async () => {
-      await tenantApi.repairs.create(token, {
+      const response = await tenantApi.repairs.create(token, {
         lease_id: selectedLease.id,
         title: repairTitle.trim(),
         description: repairDescription.trim(),
+        preferred_date: repairPreferredDate.trim() || null,
+        preferred_time_slot: repairPreferredTimeSlot.trim() || null,
       });
       await refreshOverview();
       setRepairTitle('');
       setRepairDescription('');
-      showSuccess('Đã gửi yêu cầu báo hỏng tới chủ trọ.');
+      setRepairPreferredDate('');
+      setRepairPreferredTimeSlot('');
+      showSuccess(response?.message || 'Đã gửi yêu cầu báo bảo trì tới chủ trọ.');
     });
   }
 
@@ -340,6 +348,15 @@ export function RentalHome({ children }) {
         setData(null);
         open('/');
       }
+    });
+  }
+
+  function handlePayInvoice(invoice, payload) {
+    run(async () => {
+      const response = await tenantApi.invoices.pay(token, invoice.id, payload);
+      await refreshOverview(page?.current_page ?? 1);
+      setPayingInvoice(null);
+      showSuccess(response?.message || 'Thanh toán tiền phòng thành công.');
     });
   }
 
@@ -465,6 +482,7 @@ export function RentalHome({ children }) {
                   setParcelComposerOpen(false);
                   open('/cong-dong');
                 }}
+                onPayInvoice={(invoice) => setPayingInvoice(invoice)}
               />
             ) : null}
 
@@ -486,6 +504,7 @@ export function RentalHome({ children }) {
                 room={room}
                 busy={busy}
                 onLoadPage={(nextPage) => load(nextPage)}
+                onPayInvoice={(invoice) => setPayingInvoice(invoice)}
               />
             ) : null}
 
@@ -527,6 +546,7 @@ export function RentalHome({ children }) {
             {tab.path === '/thong-bao' ? (
               <NoticesSection
                 data={data}
+                latest={latest}
                 endingSoon={endingSoon}
                 alerts={alerts}
                 activeLeases={activeLeases}
@@ -536,10 +556,15 @@ export function RentalHome({ children }) {
                 setRepairTitle={setRepairTitle}
                 repairDescription={repairDescription}
                 setRepairDescription={setRepairDescription}
+                repairPreferredDate={repairPreferredDate}
+                setRepairPreferredDate={setRepairPreferredDate}
+                repairPreferredTimeSlot={repairPreferredTimeSlot}
+                setRepairPreferredTimeSlot={setRepairPreferredTimeSlot}
                 busy={busy}
                 room={room}
                 onCreateRepair={handleCreateRepair}
                 onOpenFinance={() => open('/tai-chinh')}
+                onPayInvoice={(invoice) => setPayingInvoice(invoice)}
               />
             ) : null}
 
@@ -622,6 +647,15 @@ export function RentalHome({ children }) {
           </View>
         </View>
       ) : null}
+      <PaymentModal
+        key={payingInvoice ? `pay-${payingInvoice.id}` : 'pay-closed'}
+        visible={Boolean(payingInvoice)}
+        invoice={payingInvoice}
+        roomCode={payingInvoice ? room(payingInvoice) : ''}
+        busy={busy}
+        onClose={() => { if (!busy) setPayingInvoice(null); }}
+        onConfirm={handlePayInvoice}
+      />
       {children}
     </SafeAreaView>
   );

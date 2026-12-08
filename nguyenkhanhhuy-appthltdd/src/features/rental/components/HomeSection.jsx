@@ -2,6 +2,7 @@
 import {
   ArrowRight,
   BookOpen,
+  CreditCard,
   Home,
   PackageCheck,
   ShoppingBag,
@@ -25,6 +26,7 @@ export default function HomeSection({
   communityUpdates,
   open,
   onStartPassPost,
+  onPayInvoice,
 }) {
   const primaryLease = activeLeases[0];
   const passItems = (data?.community_posts ?? [])
@@ -78,6 +80,16 @@ export default function HomeSection({
             <Text style={s.heroStatLabel} numberOfLines={1}>Đang pass trong dãy</Text>
           </Pressable>
         </View>
+
+        {latest && !latest.paid_at ? (
+          <Action
+            label={`Thanh toán kỳ ${latest.period.slice(0, 7)} · ${money(latest.total)}`}
+            variant="amber"
+            icon={CreditCard}
+            onPress={() => onPayInvoice?.(latest)}
+            style={{ marginTop: 4 }}
+          />
+        ) : null}
       </View>
 
       {/* Quick Actions */}

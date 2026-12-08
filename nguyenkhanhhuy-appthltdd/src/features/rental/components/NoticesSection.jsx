@@ -1,14 +1,15 @@
-// Notices & Repairs screen: lease reminders, consumption spike alerts, repair submission, and due invoices.
-import { AlertTriangle, BellRing, CalendarClock, TrendingUp, Wrench } from 'lucide-react-native';
+// Notices & Repairs screen: lease reminders, consumption spike alerts, repair submission with appointment time, and due invoices.
+import { AlertTriangle, BellRing, CalendarClock, Clock, CreditCard, Droplets, TrendingUp, Wrench, Zap } from 'lucide-react-native';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { repairStatus } from '../config';
+import { repairStatus, repairTimeSlots } from '../config';
 import s from '../styles';
 import { colors } from '../theme';
-import { date, money, status } from '../utils';
+import { date, money, offsetDate, status } from '../utils';
 import Action from './Action';
 
 export default function NoticesSection({
   data,
+  latest,
   endingSoon,
   alerts,
   activeLeases,
@@ -18,11 +19,23 @@ export default function NoticesSection({
   setRepairTitle,
   repairDescription,
   setRepairDescription,
+  repairPreferredDate,
+  setRepairPreferredDate,
+  repairPreferredTimeSlot,
+  setRepairPreferredTimeSlot,
   busy,
   room,
   onCreateRepair,
   onOpenFinance,
+  onPayInvoice,
 }) {
+  const quickDates = [
+    { label: 'Hôm nay', value: data?.today || offsetDate(0) },
+    { label: 'Ngày mai', value: offsetDate(1) },
+    { label: 'Ngày kia', value: offsetDate(2) },
+  ];
+  const dateValid = !repairPreferredDate.trim() || /^\d{4}-\d{2}-\d{2}$/.test(repairPreferredDate.trim());
+
   return (
     <>
       {endingSoon.map((lease) => (
@@ -35,14 +48,53 @@ export default function NoticesSection({
         </View>
       ))}
 
+      {latest ? (
+        <View style={s.card}>
+          <View style={s.line}>
+            <View style={s.inlineHeading}>
+              <BellRing size={18} color={colors.primary} />
+              <Text style={s.heading}>Chỉ số điện &amp; nước đã sử dụng</Text>
+            </View>
+            <Text style={s.caption}>
+              Kỳ {String(latest.period || '').slice(0, 7)}{room(latest) ? ` · Phòng ${room(latest)}` : ''}
+            </Text>
+          </View>
+          <View style={s.grid}>
+            <View style={[s.tile, { backgroundColor: '#FEF3C7' }]}>
+              <View style={s.inlineHeading}>
+                <Zap size={16} color="#92400E" />
+                <Text style={[s.caption, { color: '#92400E' }]}>Điện đã dùng</Text>
+              </View>
+              <Text style={[s.heading, { fontSize: 18, color: '#78350F' }]}>{latest.electricity} kWh</Text>
+              <Text style={[s.caption, { color: '#92400E' }]}>{money(latest.electricity_cost)}</Text>
+            </View>
+            <View style={[s.tile, { backgroundColor: '#E0F2FE' }]}>
+              <View style={s.inlineHeading}>
+                <Droplets size={16} color="#075985" />
+                <Text style={[s.caption, { color: '#075985' }]}>Nước đã dùng</Text>
+              </View>
+              <Text style={[s.heading, { fontSize: 18, color: '#0C4A6E' }]}>{latest.water} m³</Text>
+              <Text style={[s.caption, { color: '#075985' }]}>{money(latest.water_cost)}</Text>
+            </View>
+          </View>
+        </View>
+      ) : null}
+
       {(data.usage_alerts ?? []).map((alert) => (
         <View key={alert.label} style={[s.card, { borderLeftWidth: 4, borderLeftColor: colors.amber }]}>
           <View style={s.inlineHeading}>
             <TrendingUp size={18} color={colors.amber} />
             <Text style={s.heading}>
-              Chỉ số {alert.label} tăng {alert.percent}% so với trung bình 3 kỳ trước
+              {alert.label}{alert.period ? ` kỳ ${alert.period}` : ''} tăng {alert.percent}% so với 3 kỳ trước
             </Text>
           </View>
+          {alert.current !== undefined ? (
+            <Text style={s.bodyText}>
+              Đã dùng: <Text style={s.heading}>{alert.current} {alert.unit}</Text>
+              {alert.cost !== undefined ? ` (${money(alert.cost)})` : ''}
+              {alert.average !== undefined ? ` · Trung bình trước: ${alert.average} ${alert.unit}` : ''}
+            </Text>
+          ) : null}
           <Text style={s.muted}>Kiểm tra lại thiết bị tiêu thụ hoặc đường ống nước để tránh thất thoát.</Text>
         </View>
       ))}
@@ -52,9 +104,9 @@ export default function NoticesSection({
           <View style={[s.quickIconWrap, { backgroundColor: colors.dangerSoft }]}>
             <Wrench size={19} color={colors.danger} />
           </View>
-          <View>
-            <Text style={s.heading}>Gửi yêu cầu báo hỏng</Text>
-            <Text style={s.caption}>Chủ trọ sẽ tiếp nhận và cập nhật tiến độ sửa chữa</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={s.heading}>Gửi yêu cầu báo hỏng &amp; bảo trì</Text>
+            <Text style={s.caption}>Hẹn trước ngày giờ bạn có mặt tại phòng để chủ trọ / thợ đến đúng lúc</Text>
           </View>
         </View>
 
@@ -101,7 +153,7 @@ export default function NoticesSection({
               <TextInput
                 style={[s.input, s.multiline]}
                 accessibilityLabel="Mô tả sự cố"
-                placeholder="Mô tả vị trí, mức độ hư hỏng và thời gian bạn có mặt tại phòng"
+                placeholder="Mô tả vị trí và mức độ hư hỏng để thợ chuẩn bị đúng dụng cụ"
                 placeholderTextColor={colors.inkMuted}
                 multiline
                 maxLength={1000}
@@ -110,10 +162,78 @@ export default function NoticesSection({
               />
             </View>
 
+            {/* Appointment Date & Time Slot Picker */}
+            <View style={[s.cardMuted, { gap: 10 }]}>
+              <View style={s.inlineHeading}>
+                <Clock size={17} color={colors.primary} />
+                <Text style={s.fieldLabel}>Hẹn giờ bạn có mặt tại phòng (tuỳ chọn)</Text>
+              </View>
+
+              <View style={s.grid}>
+                {quickDates.map((option) => {
+                  const selected = repairPreferredDate === option.value;
+                  return (
+                    <Pressable
+                      key={option.label}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      onPress={() => setRepairPreferredDate(selected ? '' : option.value)}
+                      style={[s.chip, selected && s.chipActive]}
+                    >
+                      <Text style={[s.chipText, selected && s.chipTextActive]}>
+                        {option.label} ({date(option.value).slice(0, 5)})
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <TextInput
+                style={s.input}
+                accessibilityLabel="Ngày hẹn có mặt tại phòng"
+                placeholder="Hoặc nhập ngày khác (YYYY-MM-DD)"
+                placeholderTextColor={colors.inkMuted}
+                maxLength={10}
+                value={repairPreferredDate}
+                onChangeText={setRepairPreferredDate}
+              />
+              {!dateValid ? (
+                <Text style={s.error}>Nhập đúng định dạng ngày YYYY-MM-DD (ví dụ: {offsetDate(1)}).</Text>
+              ) : null}
+
+              <Text style={s.caption}>Chọn nhanh khung giờ bạn ở phòng:</Text>
+              <View style={s.grid}>
+                {repairTimeSlots.map((slot) => {
+                  const selected = repairPreferredTimeSlot === slot;
+                  return (
+                    <Pressable
+                      key={slot}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      onPress={() => setRepairPreferredTimeSlot(selected ? '' : slot)}
+                      style={[s.chip, selected && s.chipActive]}
+                    >
+                      <Text style={[s.chipText, selected && s.chipTextActive]}>{slot}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <TextInput
+                style={s.input}
+                accessibilityLabel="Khung giờ hẹn cụ thể"
+                placeholder="Hoặc nhập giờ cụ thể (ví dụ: 19:30 sau giờ làm)"
+                placeholderTextColor={colors.inkMuted}
+                maxLength={40}
+                value={repairPreferredTimeSlot}
+                onChangeText={setRepairPreferredTimeSlot}
+              />
+            </View>
+
             <Action
-              label={busy ? 'Đang gửi báo hỏng...' : 'Gửi báo hỏng'}
+              label={busy ? 'Đang gửi báo bảo trì...' : 'Gửi yêu cầu bảo trì'}
               icon={Wrench}
-              disabled={busy || !repairTitle.trim() || !repairDescription.trim()}
+              disabled={busy || !repairTitle.trim() || !repairDescription.trim() || !dateValid}
               onPress={onCreateRepair}
             />
           </>
@@ -124,9 +244,10 @@ export default function NoticesSection({
 
       {(data.repairs ?? []).length ? (
         <View style={{ gap: 10 }}>
-          <Text style={s.sectionTitle}>Lịch sử báo hỏng</Text>
+          <Text style={s.sectionTitle}>Lịch sử báo hỏng &amp; bảo trì</Text>
           {(data.repairs ?? []).map((repair) => {
             const done = repair.status === 'completed';
+            const hasSchedule = Boolean(repair.preferred_date || repair.preferred_time_slot);
             return (
               <View key={repair.id} style={s.card}>
                 <View style={s.line}>
@@ -145,6 +266,15 @@ export default function NoticesSection({
                   </View>
                 </View>
                 <Text style={s.bodyText}>{repair.description}</Text>
+                {hasSchedule ? (
+                  <View style={[s.inlineHeading, { backgroundColor: colors.primarySoft, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10 }]}>
+                    <Clock size={15} color={colors.primary} />
+                    <Text style={[s.caption, { color: colors.primary }]}>
+                      Lịch hẹn có mặt: {repair.preferred_date ? date(repair.preferred_date) : 'Linh hoạt'}
+                      {repair.preferred_time_slot ? ` · ${repair.preferred_time_slot}` : ''}
+                    </Text>
+                  </View>
+                ) : null}
                 <Text style={s.caption}>Ngày gửi: {date(repair.created_at)}</Text>
               </View>
             );
@@ -175,7 +305,30 @@ export default function NoticesSection({
                   </View>
                   <Text style={s.heading}>{money(invoice.total)}</Text>
                 </View>
-                <Text style={s.muted}>Hạn thanh toán: {date(invoice.due_on)}</Text>
+                <Text style={s.muted}>
+                  Kỳ {String(invoice.period || '').slice(0, 7)} · Hạn thanh toán: {date(invoice.due_on)}
+                </Text>
+                <View style={s.cardMuted}>
+                  <View style={s.line}>
+                    <View style={s.inlineHeading}>
+                      <Zap size={14} color="#92400E" />
+                      <Text style={s.caption}>Điện: {invoice.electricity} kWh ({money(invoice.electricity_cost)})</Text>
+                    </View>
+                    <View style={s.inlineHeading}>
+                      <Droplets size={14} color="#075985" />
+                      <Text style={s.caption}>Nước: {invoice.water} m³ ({money(invoice.water_cost)})</Text>
+                    </View>
+                  </View>
+                </View>
+                {!invoice.paid_at ? (
+                  <Action
+                    label={`Thanh toán ngay · ${money(invoice.total)}`}
+                    icon={CreditCard}
+                    size="sm"
+                    disabled={busy}
+                    onPress={() => onPayInvoice?.(invoice)}
+                  />
+                ) : null}
               </View>
             );
           })

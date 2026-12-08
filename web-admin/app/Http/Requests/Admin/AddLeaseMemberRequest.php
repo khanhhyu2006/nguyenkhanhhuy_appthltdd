@@ -18,6 +18,7 @@ class AddLeaseMemberRequest extends FormRequest
         return [
             'full_name' => ['required', 'string', 'max:150'],
             'email' => ['nullable', 'email', 'max:191'],
+            'password' => ['nullable', 'string', 'min:8', 'max:100'],
             'phone' => ['nullable', 'string', 'max:30', 'regex:/^[+0-9() .-]*$/'],
             'joined_on' => ['required', 'date_format:Y-m-d'],
         ];

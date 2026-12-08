@@ -12,7 +12,8 @@ class Invoice extends Model
 
     protected $fillable = [
         'lease_id', 'period', 'due_on', 'electricity', 'water', 'rent',
-        'electricity_cost', 'water_cost', 'service_cost', 'paid_at',
+        'electricity_cost', 'water_cost', 'service_cost', 'deposit_offset_amount', 'paid_at',
+        'payment_method', 'payment_reference', 'payment_note', 'paid_by_user_id',
     ];
 
     protected function casts(): array
@@ -24,5 +25,11 @@ class Invoice extends Model
     public function lease(): BelongsTo
     {
         return $this->belongsTo(Lease::class, 'lease_id');
+    }
+
+    /** Tài khoản người thuê đã thanh toán hóa đơn qua app (nếu có). */
+    public function paidBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'paid_by_user_id');
     }
 }

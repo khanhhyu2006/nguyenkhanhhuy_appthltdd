@@ -8,47 +8,88 @@ use App\Http\Requests\Admin\LinkTenantRequest;
 use App\Http\Requests\Admin\UpdateLeaseRequest;
 use App\Models\Lease;
 use App\Models\Room;
-use App\Models\User;
+use App\Services\DepositLedgerService;
+use App\Services\TenantAccountProvisioner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** Xử lý tạo hợp đồng thuê và liên kết hợp đồng với tài khoản người thuê. */
+/** Xử lý tạo hợp đồng thuê và cấp/liên kết tài khoản ứng dụng cho người thuê. */
 class LeaseController extends Controller
 {
-    /** Tạo hợp đồng nếu phòng thuộc chủ trọ và khoảng thời gian chưa bị trùng. */
+    public function __construct(
+        private readonly TenantAccountProvisioner $provisioner,
+        private readonly DepositLedgerService $depositLedger,
+    ) {}
+
+    /** Tạo hợp đồng mới, thiết lập quy tắc cọc và tự tạo/liên kết tài khoản app nếu nhập email. */
     public function lease(CreateLeaseRequest $request): JsonResponse|RedirectResponse
     {
         $data = $request->validated();
-        DB::transaction(function () use ($request, $data): void {
-            $room = Room::query()->where('owner_id', $request->user()->id)->lockForUpdate()->find($data['room_id']);
+        $tenantEmail = filled($data['tenant_email'] ?? null) ? trim($data['tenant_email']) : null;
+        $tenantPassword = $data['tenant_password'] ?? null;
+        $leaseAttributes = Arr::only($data, ['room_id', 'tenant', 'starts_on', 'ends_on', 'deposit']) + [
+            'allow_last_month_offset' => array_key_exists('allow_last_month_offset', $data) ? (bool) $data['allow_last_month_offset'] : true,
+            'move_out_notice_days' => (int) ($data['move_out_notice_days'] ?? 30),
+            'auto_offset_overdue' => (bool) ($data['auto_offset_overdue'] ?? false),
+            'overdue_offset_days' => (int) ($data['overdue_offset_days'] ?? 10),
+        ];
+
+        $provisioned = DB::transaction(function () use ($request, $leaseAttributes, $tenantEmail, $tenantPassword): ?array {
+            $room = Room::query()->where('owner_id', $request->user()->id)->lockForUpdate()->find($leaseAttributes['room_id']);
             abort_unless($room, 404);
-            if (Lease::query()->where('room_id', $room->id)->where('starts_on', '<=', $data['ends_on'])
-                ->where('ends_on', '>=', $data['starts_on'])->exists()) {
+            if (Lease::query()->where('room_id', $room->id)->where('starts_on', '<=', $leaseAttributes['ends_on'])
+                ->where('ends_on', '>=', $leaseAttributes['starts_on'])->exists()) {
                 throw ValidationException::withMessages(['room_id' => 'Phòng đã có hợp đồng trùng thời gian.']);
             }
-            $room->leases()->create($data);
+
+            $account = $tenantEmail
+                ? $this->provisioner->findOrCreate($tenantEmail, $leaseAttributes['tenant'], $tenantPassword, 'tenant_email')
+                : null;
+
+            $createdLease = $room->leases()->create($leaseAttributes + [
+                'tenant_user_id' => $account ? $account['user']->id : null,
+                'deposit_balance' => (int) $leaseAttributes['deposit'],
+            ]);
+            $this->depositLedger->recordInitialDeposit($createdLease, $request->user()->id);
+
+            return $account;
         });
 
-        return $request->expectsJson() ? response()->json(['message' => 'Đã lưu hợp đồng.']) : back()->with('status', 'Đã lưu hợp đồng.');
+        $message = 'Đã lưu hợp đồng.';
+        if ($provisioned) {
+            $message = $provisioned['created']
+                ? "Đã lưu hợp đồng và tạo tài khoản app cho người thuê (Email: {$provisioned['user']->email} · Mật khẩu: {$provisioned['plain_password']})."
+                : "Đã lưu hợp đồng và liên kết tài khoản người thuê ({$provisioned['user']->email}).";
+        }
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message])
+            : back()->with('status', $message);
     }
 
-    /** Gắn hợp đồng với tài khoản người thuê đang hoạt động theo địa chỉ email. */
+    /** Cấp tài khoản người thuê mới (nếu chưa có) hoặc liên kết tài khoản có sẵn với hợp đồng. */
     public function linkTenant(LinkTenantRequest $request, int $lease): RedirectResponse
     {
-        $email = $request->validated('email');
-        $record = Lease::query()->whereHas('room', fn ($query) => $query->where('owner_id', $request->user()->id))
-            ->findOrFail($lease);
-        $tenant = User::query()->where('email', $email)->where('role', 'user')->where('is_active', true)->first();
-        if (! $tenant) {
-            throw ValidationException::withMessages(['email' => 'Không tìm thấy tài khoản người thuê đang hoạt động.']);
-        }
-        $record->tenantUser()->associate($tenant);
-        $record->save();
+        $data = $request->validated();
+        $provisioned = DB::transaction(function () use ($request, $lease, $data): array {
+            $record = Lease::query()->whereHas('room', fn ($query) => $query->where('owner_id', $request->user()->id))
+                ->findOrFail($lease);
+            $account = $this->provisioner->findOrCreate($data['email'], $record->tenant, $data['password'] ?? null, 'email');
+            $record->tenantUser()->associate($account['user']);
+            $record->save();
 
-        return back()->with('status', 'Đã liên kết tài khoản người thuê.');
+            return $account;
+        });
+
+        $message = $provisioned['created']
+            ? "Đã tạo và liên kết tài khoản người thuê (Email: {$provisioned['user']->email} · Mật khẩu: {$provisioned['plain_password']})."
+            : 'Đã liên kết tài khoản người thuê.';
+
+        return back()->with('status', $message);
     }
 
     /** Sửa phòng thuê, người đứng tên, thời hạn và tiền cọc của hợp đồng. */
@@ -65,9 +106,14 @@ class LeaseController extends Controller
             throw ValidationException::withMessages(['room_id' => 'Phòng đã có hợp đồng trùng thời gian.']);
         }
 
-        $record->fill($data)->save();
+        $record->fill(Arr::only($data, ['room_id', 'tenant', 'starts_on', 'ends_on', 'deposit']) + [
+            'allow_last_month_offset' => (bool) ($data['allow_last_month_offset'] ?? false),
+            'move_out_notice_days' => (int) ($data['move_out_notice_days'] ?? $record->move_out_notice_days ?? 30),
+            'auto_offset_overdue' => (bool) ($data['auto_offset_overdue'] ?? false),
+            'overdue_offset_days' => (int) ($data['overdue_offset_days'] ?? $record->overdue_offset_days ?? 10),
+        ])->save();
 
-        return back()->with('status', 'Đã cập nhật hợp đồng.');
+        return back()->with('status', 'Đã cập nhật hợp đồng và quy tắc tiền cọc.');
     }
 
     /** Chỉ xóa hợp đồng chưa phát sinh hóa đơn, thành viên hoặc yêu cầu liên quan. */

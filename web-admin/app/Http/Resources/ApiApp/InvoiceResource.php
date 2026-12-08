@@ -21,7 +21,13 @@ class InvoiceResource extends JsonResource
             'electricity_cost' => $this->electricity_cost,
             'water_cost' => $this->water_cost,
             'service_cost' => $this->service_cost,
+            'deposit_offset_amount' => (int) ($this->deposit_offset_amount ?? 0),
+            'gross_total' => (int) ($this->gross_total ?? ($this->rent + $this->electricity_cost + $this->water_cost + $this->service_cost)),
             'paid_at' => $this->paid_at,
+            'payment_method' => $this->payment_method ?? null,
+            'payment_reference' => $this->payment_reference ?? null,
+            'payment_note' => $this->payment_note ?? null,
+            'paid_by_user_id' => $this->paid_by_user_id ?? null,
             'total' => $this->total,
         ];
     }

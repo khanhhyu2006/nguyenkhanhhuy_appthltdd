@@ -12,7 +12,7 @@
                     ['tenants', 'Người thuê', 'rentals.section'], ['leases', 'Hợp đồng', 'rentals.section'],
                     ['invoices', 'Hóa đơn & công nợ', 'rentals.section'], ['maintenance', 'Bảo trì', 'rentals.section'],
                     ['repairs', 'Báo hỏng / sửa chữa', 'rentals.section'], ['requests', 'Yêu cầu gia hạn', 'rentals.section'],
-                    ['community', 'Cộng đồng cư dân', 'rentals.section'],
+                    ['community', 'Cộng đồng cư dân', 'rentals.section'], ['parcels', 'Nhờ nhận hàng', 'rentals.section'],
                     ];
                     $activeSection = request()->route('section') ?? 'overview';
                 @endphp

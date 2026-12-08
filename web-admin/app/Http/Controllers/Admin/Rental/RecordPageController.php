@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\Lease;
 use App\Models\LeaseRequest as LeaseRequestModel;
 use App\Models\Maintenance;
+use App\Models\ParcelRequest;
 use App\Models\Repair;
 use App\Models\Room;
 use Illuminate\Http\Request;
@@ -16,10 +17,16 @@ use Illuminate\View\View;
 /** Hiển thị trang tạo mới và trang hồ sơ riêng cho từng loại dữ liệu quản trị. */
 class RecordPageController extends Controller
 {
+    private const VIEW_FOLDERS = [
+        'room' => 'rooms', 'lease' => 'leases', 'tenant' => 'tenants', 'invoice' => 'invoices',
+        'maintenance' => 'maintenance', 'repair' => 'repairs', 'request' => 'lease-requests',
+        'community' => 'community-posts', 'parcel' => 'parcel-requests',
+    ];
+
     private const TITLES = [
         'room' => 'Phòng trọ', 'lease' => 'Hợp đồng thuê', 'tenant' => 'Người thuê',
         'invoice' => 'Phiếu thu', 'maintenance' => 'Lịch bảo trì', 'repair' => 'Yêu cầu sửa chữa',
-        'request' => 'Yêu cầu hợp đồng', 'community' => 'Tin cộng đồng',
+        'request' => 'Yêu cầu hợp đồng', 'community' => 'Tin cộng đồng', 'parcel' => 'Yêu cầu nhận hàng',
     ];
 
     /** Mở màn hình nhập riêng cho các dữ liệu có chức năng tạo mới. */
@@ -28,7 +35,7 @@ class RecordPageController extends Controller
         abort_unless(in_array($type, ['room', 'lease', 'invoice', 'maintenance'], true), 404);
         [$rooms, $leases] = $this->formChoices($request);
 
-        return view('admin.record', [
+        return view('admin.'.self::VIEW_FOLDERS[$type].'.create', [
             'type' => $type, 'title' => 'Thêm '.(self::TITLES[$type] ?? 'dữ liệu'), 'record' => null,
             'rooms' => $rooms, 'leases' => $leases, 'mode' => 'create',
         ]);
@@ -40,7 +47,7 @@ class RecordPageController extends Controller
         $item = $this->findOwnedRecord($request, $type, $record);
         [$rooms, $leases] = $this->formChoices($request);
 
-        return view('admin.record-show', [
+        return view('admin.'.self::VIEW_FOLDERS[$type].'.show', [
             'type' => $type, 'title' => self::TITLES[$type], 'record' => $item,
             'rooms' => $rooms, 'leases' => $leases,
         ]);
@@ -53,7 +60,7 @@ class RecordPageController extends Controller
         $item = $this->findOwnedRecord($request, $type, $record);
         [$rooms, $leases] = $this->formChoices($request);
 
-        return view('admin.record', [
+        return view('admin.'.self::VIEW_FOLDERS[$type].'.edit', [
             'type' => $type, 'title' => 'Cập nhật '.(self::TITLES[$type] ?? 'dữ liệu'), 'record' => $item,
             'rooms' => $rooms, 'leases' => $leases, 'mode' => 'edit',
         ]);
@@ -74,7 +81,7 @@ class RecordPageController extends Controller
             'maintenance' => $item->completed_at === null ? [true, null] : [false, 'Lịch bảo trì đã hoàn tất nên cần giữ làm lịch sử.'],
         };
 
-        return view('admin.record-delete', [
+        return view('admin.'.self::VIEW_FOLDERS[$type].'.delete', [
             'type' => $type, 'title' => 'Xác nhận xóa '.(self::TITLES[$type] ?? 'bản ghi'),
             'record' => $item, 'canDelete' => $canDelete, 'reason' => $reason,
             'deleteRoute' => 'rentals.'.(['room' => 'room', 'lease' => 'lease', 'invoice' => 'invoice', 'maintenance' => 'maintenance'][$type]).'.delete',
@@ -88,13 +95,14 @@ class RecordPageController extends Controller
         $ownerId = $request->user()->id;
         $query = match ($type) {
             'room' => Room::query()->where('owner_id', $ownerId),
-            'lease', 'tenant' => Lease::query()->with(['room', 'tenantUser', 'members.user'])
+            'lease', 'tenant' => Lease::query()->with(['room', 'tenantUser', 'members.user', 'depositTransactions.invoice', 'invoices'])
                 ->whereHas('room', fn ($query) => $query->where('owner_id', $ownerId)),
-            'invoice' => Invoice::query()->with('lease.room')->whereHas('lease.room', fn ($query) => $query->where('owner_id', $ownerId)),
+            'invoice' => Invoice::query()->with(['lease.room', 'paidBy'])->whereHas('lease.room', fn ($query) => $query->where('owner_id', $ownerId)),
             'maintenance' => Maintenance::query()->with('room')->whereHas('room', fn ($query) => $query->where('owner_id', $ownerId)),
             'repair' => Repair::query()->with(['lease.room', 'tenant'])->whereHas('lease.room', fn ($query) => $query->where('owner_id', $ownerId)),
             'request' => LeaseRequestModel::query()->with(['lease.room', 'tenant'])->whereHas('lease.room', fn ($query) => $query->where('owner_id', $ownerId)),
-            'community' => CommunityPost::query()->with(['lease.room', 'author', 'images'])->where('owner_id', $ownerId),
+            'community' => CommunityPost::query()->with(['lease.room', 'author', 'images', 'members.user'])->where('owner_id', $ownerId),
+            'parcel' => ParcelRequest::query()->with(['lease.room', 'author', 'helper'])->where('owner_id', $ownerId),
             default => abort(404),
         };
 

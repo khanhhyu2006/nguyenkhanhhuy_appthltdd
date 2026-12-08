@@ -19,6 +19,8 @@ class CreateRepairRequest extends FormRequest
             'lease_id' => ['required', 'integer'],
             'title' => ['required', 'string', 'max:120'],
             'description' => ['required', 'string', 'max:1000'],
+            'preferred_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'preferred_time_slot' => ['nullable', 'string', 'max:40'],
         ];
     }
 }

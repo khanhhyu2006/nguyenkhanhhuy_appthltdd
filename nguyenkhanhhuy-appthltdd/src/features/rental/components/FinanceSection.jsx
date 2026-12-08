@@ -1,7 +1,7 @@
 // Finance screen: latest invoice summary, cost tiles, roommate bill splitter, and invoice history.
-import { Calculator, Droplets, Home, Sparkles, WalletCards, Zap } from 'lucide-react-native';
+import { Calculator, CheckCircle2, CreditCard, Droplets, Home, Sparkles, WalletCards, Zap } from 'lucide-react-native';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { fees } from '../config';
+import { fees, paymentMethodLabels } from '../config';
 import s from '../styles';
 import { colors } from '../theme';
 import { date, money, status } from '../utils';
@@ -31,6 +31,7 @@ export default function FinanceSection({
   room,
   busy,
   onLoadPage,
+  onPayInvoice,
 }) {
   const latestStatus = latest ? status(latest, data.today) : null;
   const isOverdue = latest && !latest.paid_at && latest.due_on < data.today;
@@ -70,6 +71,15 @@ export default function FinanceSection({
           <Text style={s.muted}>
             Kỳ {latest.period.slice(0, 7)} · Hạn đóng {date(latest.due_on)}
           </Text>
+        ) : null}
+        {latest && !latest.paid_at ? (
+          <Action
+            label={`Thanh toán ngay · ${money(latest.total)}`}
+            icon={CreditCard}
+            disabled={busy}
+            onPress={() => onPayInvoice?.(latest)}
+            style={{ marginTop: 4 }}
+          />
         ) : null}
       </View>
 
@@ -241,6 +251,29 @@ export default function FinanceSection({
                   </View>
                 </>
               ) : null}
+
+              {invoice.paid_at ? (
+                <View style={[s.cardMuted, { gap: 4, backgroundColor: colors.successSoft, borderColor: '#BBF7D0' }]}>
+                  <View style={s.inlineHeading}>
+                    <CheckCircle2 size={15} color={colors.success} />
+                    <Text style={[s.caption, { color: colors.success }]}>
+                      Đã thanh toán {date(invoice.paid_at)}
+                      {invoice.payment_method ? ` · ${paymentMethodLabels[invoice.payment_method] ?? invoice.payment_method}` : ''}
+                    </Text>
+                  </View>
+                  {invoice.payment_reference ? (
+                    <Text style={[s.caption, { color: colors.inkSecondary }]}>Mã giao dịch: {invoice.payment_reference}</Text>
+                  ) : null}
+                </View>
+              ) : (
+                <Action
+                  label={`Thanh toán phiếu này · ${money(invoice.total)}`}
+                  icon={CreditCard}
+                  size="sm"
+                  disabled={busy}
+                  onPress={() => onPayInvoice?.(invoice)}
+                />
+              )}
             </View>
           );
         })
