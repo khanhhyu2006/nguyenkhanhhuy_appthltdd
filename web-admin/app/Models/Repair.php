@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/** Model đại diện yêu cầu báo hỏng trong bảng rental_repairs. */
+class Repair extends Model
+{
+    protected $table = 'rental_repairs';
+
+    protected $fillable = ['lease_id', 'tenant_id', 'title', 'description', 'status'];
+
+    /** Hợp đồng liên quan đến yêu cầu báo hỏng. */
+    public function lease(): BelongsTo
+    {
+        return $this->belongsTo(Lease::class, 'lease_id');
+    }
+
+    /** Người thuê đã gửi yêu cầu sửa chữa. */
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'tenant_id');
+    }
+}

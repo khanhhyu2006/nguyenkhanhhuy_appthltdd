@@ -7,22 +7,19 @@ Dự án gồm app người thuê Expo/React Native và cổng quản trị Lara
 ```text
 nguyenkhanhhuy_appthltdd/
 ├── nguyenkhanhhuy-appthltdd/       # App người thuê (Expo)
-│   ├── src/app/                    # Route Expo Router: trang chủ, hóa đơn, cộng đồng, thông báo, cá nhân
-│   └── src/features/rental/        # Mã theo chức năng của app
-│       ├── api/                    # Gọi API Laravel
-│       ├── components/             # Thành phần giao diện dùng chung
-│       ├── data/                   # Dữ liệu mẫu offline
-│       ├── RentalHome.jsx          # Điều phối màn hình và trạng thái app
-│       ├── config.js               # Tabs, danh mục và nhãn trạng thái
-│       ├── styles.js               # Style giao diện app
-│       └── utils.js                # Định dạng tiền, ngày và phép tính chia hóa đơn
+│   ├── src/app/                    # Route Expo Router: trang chủ, tài chính, cộng đồng, thông báo, cá nhân
+│   ├── src/api/                    # HTTP client và API được nhóm theo tính năng
+│   └── src/features/rental/        # Giao diện, dữ liệu mẫu, cấu hình và tiện ích
 └── web-admin/                      # Laravel, API, giao diện quản trị và MySQL
-    ├── routes/api.php              # Danh sách endpoint app người thuê
-    ├── routes/web.php              # Đường dẫn trang quản trị
+    ├── routes/apiApp.php           # API mà app người thuê gọi
+    ├── routes/webAdmin.php         # Đường dẫn trang quản trị
     ├── app/Http/Controllers/
-    │   ├── Api/V1/Tenant/          # Controller API theo chức năng người thuê
-    │   └── Admin/Rental/           # Controller thao tác quản trị theo nhóm dữ liệu
-    ├── app/Http/Middleware/Api/V1/ # Xác thực quyền truy cập API người thuê
+    │   ├── ApiApp/                 # Controller API mà app người thuê gọi
+    │   └── Admin/                  # Auth admin và quản lý thuê/phòng theo nhóm
+    ├── app/Http/Middleware/        # Middleware Admin và ApiApp được tách riêng
+    ├── app/Http/Requests/          # FormRequest: Admin và ApiApp
+    ├── app/Http/Resources/ApiApp/  # Định dạng dữ liệu JSON cho API app
+    ├── app/Models/                 # Eloquent model theo các bảng phòng trọ
     ├── resources/views/admin/      # Giao diện Laravel Blade của trang quản trị
     ├── database/migrations/        # Cấu trúc bảng MySQL
     └── database/seeders/           # Dữ liệu mẫu ban đầu
@@ -34,16 +31,15 @@ nguyenkhanhhuy_appthltdd/
 | --- | --- | --- |
 | Route | `nguyenkhanhhuy-appthltdd/src/app/` | Mỗi file là một đường dẫn Expo Router; `_layout.jsx` bọc app shell. |
 | App shell | `src/features/rental/RentalHome.jsx` | Đăng nhập, điều hướng tabs, tải dữ liệu và chọn nội dung theo route. |
-| API client | `src/features/rental/api/tenant-api.js` | Gửi request tới Laravel và gắn token Sanctum. |
-| Dữ liệu demo | `src/features/rental/data/demo-overview.js` | Nội dung mẫu để xem app khi dùng tài khoản demo mà API offline. |
-| Thành phần & style | `src/features/rental/components/`, `styles.js` | Nút dùng chung và style màn hình. |
+| API client | `src/api/http-client.js`, `src/api/tenant/index.js` | Gửi request tới Laravel (kể cả upload ảnh multipart), gắn token Sanctum và nhóm endpoint theo tính năng. |
+| Thành phần & style | `src/features/rental/components/`, `styles.js`, `theme.js` | Giao diện các màn hình, xem ảnh phóng to và design tokens dùng chung (lấy dữ liệu trực tiếp từ MySQL qua API). |
 | Tiện ích | `src/features/rental/config.js`, `utils.js` | Tab, nhãn, định dạng ngày/tiền và chia chi phí. |
 
 `src/features/rental-home.jsx` chỉ là file tương thích để `_layout.jsx` giữ nguyên đường import cũ.
 
 ## API người thuê
 
-Các URL giữ tiền tố `/api/v1/tenant`. Route được khai báo và nhóm theo chức năng trong `web-admin/routes/api.php`.
+Các URL giữ tiền tố `/api/v1/tenant`. Route được khai báo và nhóm theo chức năng trong `web-admin/routes/apiApp.php`.
 
 | Method | URL | Controller | Chức năng |
 | --- | --- | --- | --- |
@@ -65,8 +61,8 @@ Các endpoint sau đăng nhập dùng middleware `EnsureTenantAccess`; lớp nà
 
 | Phần | File chính | Vai trò |
 | --- | --- | --- |
-| Route quản trị | `web-admin/routes/web.php` | Nối URL quản trị với controller theo chức năng. |
-| Dashboard/list | `app/Http/Controllers/Admin/RentalController.php` | Tải dữ liệu tổng quan và danh sách cho các mục quản trị. |
+| Route quản trị | `web-admin/routes/webAdmin.php` | Nối URL quản trị với controller theo chức năng. |
+| Dashboard/list | `app/Http/Controllers/Admin/Rental/DashboardController.php` | Tải dữ liệu tổng quan và danh sách cho các mục quản trị. |
 | Phòng | `app/Http/Controllers/Admin/Rental/RoomController.php` | Tạo phòng, sửa sổ tay và hướng dẫn an toàn. |
 | Hợp đồng | `.../Rental/LeaseController.php`, `LeaseRequestController.php` | Quản lý hợp đồng, liên kết người thuê và phản hồi yêu cầu. |
 | Hóa đơn | `.../Rental/InvoiceController.php` | Lập hóa đơn và ghi nhận đã thu. |
@@ -74,6 +70,8 @@ Các endpoint sau đăng nhập dùng middleware `EnsureTenantAccess`; lớp nà
 | Duyệt cộng đồng | `.../Rental/CommunityModerationController.php` | Duyệt hoặc từ chối tin ở ghép/sang nhượng. |
 | Giao diện | `resources/views/admin/` | Blade hiển thị trang, sidebar và biểu mẫu. |
 | Database | `database/migrations/`, `database/seeders/` | Tạo cấu trúc MySQL và nạp dữ liệu demo. |
+
+Các thao tác nghiệp vụ đọc/ghi chính dùng Eloquent Models trong `app/Models/`; kiểm tra đầu vào được tách vào `app/Http/Requests/`; API trang tổng quan được định dạng qua `app/Http/Resources/TenantOverviewResource.php`. Các truy vấn thống kê hoặc join tổng hợp có thể tiếp tục dùng Query Builder.
 
 ## Chạy dự án
 

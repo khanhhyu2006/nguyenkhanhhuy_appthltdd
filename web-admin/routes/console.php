@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
+// Tạo tài khoản admin hoặc người thuê trực tiếp từ terminal, không in mật khẩu ra màn hình.
 Artisan::command('rentals:create-admin {email} {--tenant : Tạo tài khoản người thuê}', function () {
     $email = strtolower(trim($this->argument('email')));
     if (! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 191) {

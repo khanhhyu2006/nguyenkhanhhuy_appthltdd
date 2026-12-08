@@ -3,50 +3,83 @@
 namespace App\Http\Controllers\Admin\Rental;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\AdvanceRepairRequest;
+use App\Http\Requests\Admin\CompleteMaintenanceRequest;
+use App\Http\Requests\Admin\ScheduleMaintenanceRequest;
+use App\Http\Requests\Admin\UpdateMaintenanceRequest;
+use App\Models\Maintenance;
+use App\Models\Repair;
+use App\Models\Room;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
-/** Admin actions for maintenance records. */
+/** Quản lý yêu cầu sửa chữa của người thuê và lịch bảo trì phòng. */
 class MaintenanceController extends Controller
 {
-    public function advanceRepair(Request $request, int $repair): RedirectResponse
+    /** Chuyển yêu cầu sửa chữa qua các bước tiếp nhận, lên lịch và hoàn tất. */
+    public function advanceRepair(AdvanceRepairRequest $request, int $repair): RedirectResponse
     {
-        $leases = DB::table('rental_leases as l')->join('rental_rooms as r', 'r.id', '=', 'l.room_id')
-            ->where('r.owner_id', $request->user()->id)->select('l.id');
-        $record = DB::table('rental_repairs')->whereIn('lease_id', $leases)->find($repair);
-        abort_unless($record, 404);
-        $expected = $request->validate(['status' => 'required|in:submitted,accepted,scheduled'])['status'];
+        $record = Repair::query()->whereHas('lease.room', fn ($query) => $query->where('owner_id', $request->user()->id))
+            ->findOrFail($repair);
+        $expected = $request->validated('status');
         $next = ['submitted' => 'accepted', 'accepted' => 'scheduled', 'scheduled' => 'completed'][$expected];
-        DB::table('rental_repairs')->where('id', $repair)->whereIn('lease_id', $leases)->where('status', $expected)
-            ->update(['status' => $next, 'updated_at' => now()]);
+        if ($record->status === $expected) {
+            $record->status = $next;
+            $record->save();
+        }
 
         return back()->with('status', 'Đã cập nhật yêu cầu sửa chữa.');
     }
 
-    public function scheduleMaintenance(Request $request): JsonResponse|RedirectResponse
+    /** Lập lịch bảo trì cho phòng thuộc quyền quản lý của chủ trọ hiện tại. */
+    public function scheduleMaintenance(ScheduleMaintenanceRequest $request): JsonResponse|RedirectResponse
     {
-        $data = $request->validate([
-            'room_id' => 'required|integer',
-            'description' => 'required|string|max:255',
-            'scheduled_on' => 'required|date_format:Y-m-d',
-        ]);
-        abort_unless(DB::table('rental_rooms')->where('owner_id', $request->user()->id)
-            ->where('id', $data['room_id'])->exists(), 404);
-        DB::table('rental_maintenance')->insert($data + ['created_at' => now(), 'updated_at' => now()]);
+        $data = $request->validated();
+        $room = Room::query()->where('owner_id', $request->user()->id)->findOrFail($data['room_id']);
+        $room->maintenanceTasks()->create($data);
 
         return $request->expectsJson() ? response()->json(['message' => 'Đã lưu lịch bảo trì.']) : back()->with('status', 'Đã lưu lịch bảo trì.');
     }
 
-    public function finishMaintenance(Request $request, int $task): JsonResponse|RedirectResponse
+    /** Ghi nhận chi phí và thời điểm hoàn thành một công việc bảo trì. */
+    public function finishMaintenance(CompleteMaintenanceRequest $request, int $task): JsonResponse|RedirectResponse
     {
-        $cost = $request->validate(['cost' => 'required|integer|min:0|max:1000000000'])['cost'];
-        $rooms = DB::table('rental_rooms')->where('owner_id', $request->user()->id)->select('id');
-        $record = DB::table('rental_maintenance')->where('id', $task)->whereIn('room_id', $rooms);
-        abort_unless($record->exists(), 404);
-        $record->whereNull('completed_at')->update(['cost' => $cost, 'completed_at' => now(), 'updated_at' => now()]);
+        $cost = $request->validated('cost');
+        $record = Maintenance::query()->whereHas('room', fn ($query) => $query->where('owner_id', $request->user()->id))
+            ->findOrFail($task);
+        if ($record->completed_at === null) {
+            $record->cost = $cost;
+            $record->completed_at = now();
+            $record->save();
+        }
 
         return $request->expectsJson() ? response()->json(['message' => 'Đã ghi nhận bảo trì.']) : back()->with('status', 'Đã ghi nhận bảo trì.');
+    }
+
+    /** Sửa mô tả và ngày lịch bảo trì khi công việc chưa hoàn thành. */
+    public function updateMaintenance(UpdateMaintenanceRequest $request, int $task): RedirectResponse
+    {
+        $record = Maintenance::query()->whereHas('room', fn ($query) => $query->where('owner_id', $request->user()->id))
+            ->findOrFail($task);
+        if ($record->completed_at !== null) {
+            return back()->withErrors(['maintenance' => 'Lịch đã hoàn tất nên không thể chỉnh sửa.']);
+        }
+        $record->fill($request->validated())->save();
+
+        return back()->with('status', 'Đã cập nhật lịch bảo trì.');
+    }
+
+    /** Xóa lịch bảo trì chưa hoàn tất. */
+    public function deleteMaintenance(Request $request, int $task): RedirectResponse
+    {
+        $record = Maintenance::query()->whereHas('room', fn ($query) => $query->where('owner_id', $request->user()->id))
+            ->findOrFail($task);
+        if ($record->completed_at !== null) {
+            return back()->withErrors(['maintenance' => 'Không thể xóa lịch đã hoàn tất để giữ lịch sử bảo trì.']);
+        }
+        $record->delete();
+
+        return redirect()->route('rentals.section', ['section' => 'maintenance'])->with('status', 'Đã xóa lịch bảo trì.');
     }
 }

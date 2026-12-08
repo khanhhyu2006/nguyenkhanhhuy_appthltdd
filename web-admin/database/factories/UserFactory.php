@@ -17,11 +17,7 @@ class UserFactory extends Factory
      */
     protected static ?string $password;
 
-    /**
-     * Define the model's default state.
-     *
-     * @return array<string, mixed>
-     */
+    /** Tạo bộ thông tin tài khoản giả mặc định để dùng khi kiểm thử. */
     public function definition(): array
     {
         return [
@@ -33,9 +29,7 @@ class UserFactory extends Factory
         ];
     }
 
-    /**
-     * Indicate that the model's email address should be unverified.
-     */
+    /** Tạo trạng thái tài khoản chưa xác minh email cho dữ liệu kiểm thử. */
     public function unverified(): static
     {
         return $this->state(fn (array $attributes) => [

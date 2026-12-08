@@ -3,24 +3,19 @@
 namespace App\Http\Controllers\Admin\Rental;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\ModerateCommunityPostRequest;
+use App\Models\CommunityPost;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
-/** Admin actions for communitymoderation records. */
 class CommunityModerationController extends Controller
 {
-    public function moderateCommunityPost(Request $request, int $post): RedirectResponse
+    /** Duyệt hoặc từ chối tin cộng đồng đang chờ và lưu người duyệt cùng ghi chú. */
+    public function moderateCommunityPost(ModerateCommunityPostRequest $request, int $post): RedirectResponse
     {
-        $data = $request->validate([
-            'status' => 'required|in:active,rejected',
-            'moderation_note' => 'nullable|string|max:500',
-        ]);
-        $updated = DB::table('rental_community_posts')->where('id', $post)->where('owner_id', $request->user()->id)
-            ->where('status', 'pending')->update($data + [
-                'reviewed_by' => $request->user()->id, 'reviewed_at' => now(), 'updated_at' => now(),
-            ]);
-        abort_unless($updated, 404);
+        $data = $request->validated();
+        $record = CommunityPost::query()->where('owner_id', $request->user()->id)
+            ->where('status', 'pending')->findOrFail($post);
+        $record->fill($data + ['reviewed_by' => $request->user()->id, 'reviewed_at' => now()])->save();
 
         return back()->with('status', $data['status'] === 'active' ? 'Đã duyệt tin cộng đồng.' : 'Đã từ chối tin cộng đồng.');
     }

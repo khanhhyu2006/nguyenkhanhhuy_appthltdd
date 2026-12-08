@@ -3,45 +3,54 @@
 namespace App\Http\Controllers\Admin\Rental;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\CreateRoomRequest;
+use App\Http\Requests\Admin\UpdateRoomGuideRequest;
+use App\Http\Requests\Admin\UpdateRoomRequest;
+use App\Models\Room;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 
-/** Admin actions for room records. */
+/** Tạo phòng và cập nhật thông tin hướng dẫn, an toàn cho người thuê. */
 class RoomController extends Controller
 {
-    public function room(Request $request): JsonResponse|RedirectResponse
+    /** Tạo phòng mới kèm giá thuê và đơn giá điện, nước. */
+    public function room(CreateRoomRequest $request): JsonResponse|RedirectResponse
     {
-        $data = $request->validate([
-            'building' => 'required|string|max:100',
-            'code' => ['required', 'string', 'max:50', Rule::unique('rental_rooms')->where(
-                fn ($query) => $query->where('owner_id', $request->user()->id)->where('building', $request->input('building'))
-            )],
-            'rent' => 'required|integer|min:0|max:1000000000',
-            'electricity_rate' => 'required|integer|min:0|max:1000000',
-            'water_rate' => 'required|integer|min:0|max:1000000',
-        ]);
-        DB::table('rental_rooms')->insert($data + ['owner_id' => $request->user()->id, 'created_at' => now(), 'updated_at' => now()]);
+        $data = $request->validated();
+        Room::create($data + ['owner_id' => $request->user()->id]);
 
         return $request->expectsJson() ? response()->json(['message' => 'Đã thêm phòng.']) : back()->with('status', 'Đã thêm phòng.');
     }
 
-    public function updateRoomGuide(Request $request, int $room): RedirectResponse
+    /** Cập nhật sổ tay phòng gồm Wi-Fi, liên hệ khẩn cấp và quy định sinh hoạt. */
+    public function updateRoomGuide(UpdateRoomGuideRequest $request, int $room): RedirectResponse
     {
-        $data = $request->validate([
-            'wifi_name' => 'nullable|string|max:100',
-            'wifi_password' => 'nullable|string|max:150',
-            'emergency_contact_name' => 'nullable|string|max:100',
-            'emergency_phone' => ['nullable', 'string', 'max:30', 'regex:/^[+0-9() .-]*$/'],
-            'fire_safety_notes' => 'nullable|string|max:2000',
-            'house_rules' => 'nullable|string|max:3000',
-        ]);
-        $updated = DB::table('rental_rooms')->where('owner_id', $request->user()->id)->where('id', $room)
-            ->update($data + ['updated_at' => now()]);
-        abort_unless($updated || DB::table('rental_rooms')->where('owner_id', $request->user()->id)->where('id', $room)->exists(), 404);
+        $data = $request->validated();
+        $record = Room::query()->where('owner_id', $request->user()->id)->findOrFail($room);
+        $record->fill($data)->save();
 
         return back()->with('status', 'Đã cập nhật sổ tay và thông tin an toàn của phòng.');
+    }
+
+    /** Cập nhật khu, mã phòng và các mức giá cơ bản. */
+    public function update(UpdateRoomRequest $request, int $room): RedirectResponse
+    {
+        $record = Room::query()->where('owner_id', $request->user()->id)->findOrFail($room);
+        $record->fill($request->validated())->save();
+
+        return back()->with('status', 'Đã cập nhật thông tin phòng.');
+    }
+
+    /** Chỉ xóa phòng chưa có hợp đồng hoặc lịch bảo trì để bảo toàn lịch sử thuê. */
+    public function destroy(Request $request, int $room): RedirectResponse
+    {
+        $record = Room::query()->where('owner_id', $request->user()->id)->findOrFail($room);
+        if ($record->leases()->exists() || $record->maintenanceTasks()->exists()) {
+            return back()->withErrors(['room' => 'Không thể xóa phòng đã có hợp đồng hoặc lịch bảo trì. Hãy giữ phòng để bảo toàn lịch sử.']);
+        }
+        $record->delete();
+
+        return redirect()->route('rentals.section', ['section' => 'rooms'])->with('status', 'Đã xóa phòng.');
     }
 }

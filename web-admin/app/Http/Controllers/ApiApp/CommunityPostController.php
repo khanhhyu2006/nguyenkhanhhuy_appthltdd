@@ -1,0 +1,142 @@
+<?php
+
+namespace App\Http\Controllers\ApiApp;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\ApiApp\CreateCommunityPostRequest;
+use App\Models\CommunityPost;
+use App\Models\CommunityPostImage;
+use App\Models\CommunityPostMember;
+use App\Models\Lease;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
+
+/** Tạo, tham gia, đóng tin và phục vụ hình ảnh trong cộng đồng cư dân cùng dãy trọ. */
+class CommunityPostController extends Controller
+{
+    /** Tạo tin mua chung, pass đồ / thanh lý (kèm ảnh sản phẩm), tìm người ở ghép hoặc sang nhượng phòng. */
+    public function store(CreateCommunityPostRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $data = $request->validated();
+        $lease = Lease::query()->with('room')->accessibleToTenant($user->id)
+            ->whereDate('starts_on', '<=', today())->whereDate('ends_on', '>=', today())->find($data['lease_id']);
+        abort_unless($lease, 404);
+
+        $needsReview = in_array($data['kind'], ['roommate', 'sublease'], true);
+        $uploadedFiles = $request->file('images', []);
+        if ($uploadedFiles instanceof UploadedFile) {
+            $uploadedFiles = [$uploadedFiles];
+        }
+
+        $storedPaths = [];
+
+        try {
+            $post = DB::transaction(function () use ($user, $lease, $data, $needsReview, $uploadedFiles, &$storedPaths): CommunityPost {
+                $post = CommunityPost::create([
+                    'owner_id' => $lease->room->owner_id,
+                    'building' => $lease->room->building,
+                    'lease_id' => $lease->id,
+                    'author_id' => $user->id,
+                    'kind' => $data['kind'],
+                    'title' => trim($data['title']),
+                    'body' => trim($data['body']),
+                    'price' => $data['price'] ?? null,
+                    'item_condition' => $data['kind'] === 'market' ? ($data['item_condition'] ?? null) : null,
+                    'status' => $needsReview ? 'pending' : 'active',
+                ]);
+
+                $directory = 'community-posts/'.now()->format('Y/m');
+                foreach (array_values($uploadedFiles) as $index => $file) {
+                    if (! $file instanceof UploadedFile) {
+                        continue;
+                    }
+
+                    $extension = strtolower($file->guessExtension() ?: $file->getClientOriginalExtension() ?: 'jpg');
+                    $filename = Str::uuid()->toString().'.'.$extension;
+                    $storedPath = $file->storeAs($directory, $filename, 'public');
+                    abort_if($storedPath === false, 500, 'Không thể lưu hình ảnh sản phẩm.');
+                    $storedPaths[] = $storedPath;
+
+                    $post->images()->create([
+                        'token' => Str::random(40),
+                        'path' => $storedPath,
+                        'original_name' => Str::limit($file->getClientOriginalName(), 255, ''),
+                        'mime_type' => $file->getMimeType() ?: 'image/jpeg',
+                        'size' => (int) ($file->getSize() ?: 0),
+                        'sort_order' => $index,
+                    ]);
+                }
+
+                return $post->load('images');
+            });
+        } catch (Throwable $exception) {
+            foreach ($storedPaths as $path) {
+                Storage::disk('public')->delete($path);
+            }
+            throw $exception;
+        }
+
+        return response()->json([
+            'id' => $post->id,
+            'status' => $needsReview ? 'pending' : 'active',
+            'images' => $post->images->map(fn (CommunityPostImage $image): array => [
+                'id' => $image->id,
+                'url' => '/api/v1/community-images/'.$image->token,
+                'mime_type' => $image->mime_type,
+            ])->values()->all(),
+            'message' => $needsReview
+                ? 'Tin đang chờ chủ trọ duyệt.'
+                : ($data['kind'] === 'market' ? 'Tin pass đồ đã được đăng cho cư dân cùng dãy.' : 'Tin đã được đăng cho cư dân cùng dãy.'),
+        ], 201);
+    }
+
+    /** Trả về file ảnh sản phẩm theo token ngẫu nhiên đã lưu trong database. */
+    public function showImage(string $token): StreamedResponse
+    {
+        $image = CommunityPostImage::query()->where('token', $token)->firstOrFail();
+        abort_unless(Storage::disk('public')->exists($image->path), 404);
+
+        return Storage::disk('public')->response($image->path, null, [
+            'Content-Type' => $image->mime_type,
+            'Cache-Control' => 'public, max-age=86400',
+        ]);
+    }
+
+    /** Cho tác giả đóng tin đang hoạt động hoặc đang chờ chủ trọ duyệt. */
+    public function close(Request $request, int $post): array
+    {
+        $record = CommunityPost::query()->where('author_id', $request->user()->id)
+            ->whereIn('status', ['active', 'pending'])->findOrFail($post);
+        $record->status = 'closed';
+        $record->save();
+
+        return ['message' => $record->kind === 'market' ? 'Đã đánh dấu đã pass.' : 'Đã đóng tin.'];
+    }
+
+    /** Ghi nhận người thuê cùng dãy quan tâm tin, không cho tác giả tự tham gia. */
+    public function join(Request $request, int $post): array
+    {
+        $user = $request->user();
+        DB::transaction(function () use ($user, $post): void {
+            $record = CommunityPost::query()->where('status', 'active')->lockForUpdate()->find($post);
+            abort_unless($record && (int) $record->author_id !== (int) $user->id, 404);
+            $isNeighbor = Lease::query()->accessibleToTenant($user->id)
+                ->whereDate('starts_on', '<=', today())->whereDate('ends_on', '>=', today())
+                ->whereHas('room', fn ($query) => $query->where('owner_id', $record->owner_id)->where('building', $record->building))
+                ->exists();
+            abort_unless($isNeighbor, 403);
+            abort_if(CommunityPostMember::query()->where('post_id', $post)->where('user_id', $user->id)->exists(),
+                409, 'Bạn đã đăng ký quan tâm tin này.');
+            $record->members()->create(['user_id' => $user->id]);
+        });
+
+        return ['message' => 'Đã ghi nhận bạn quan tâm. Không đăng thông tin liên hệ riêng lên bài viết.'];
+    }
+}

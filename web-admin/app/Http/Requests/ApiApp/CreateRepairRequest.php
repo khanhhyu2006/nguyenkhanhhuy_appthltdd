@@ -1,0 +1,24 @@
+<?php
+
+namespace App\Http\Requests\ApiApp;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class CreateRepairRequest extends FormRequest
+{
+    /** Token người thuê được xác thực bởi middleware API trước khi vào request này. */
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /** Kiểm tra hợp đồng và mô tả sự cố trước khi tạo yêu cầu sửa chữa. */
+    public function rules(): array
+    {
+        return [
+            'lease_id' => ['required', 'integer'],
+            'title' => ['required', 'string', 'max:120'],
+            'description' => ['required', 'string', 'max:1000'],
+        ];
+    }
+}

@@ -16,11 +16,17 @@ class RentalDemoSeeder extends Seeder
 
     public const TENANT_PASSWORD = 'NguoiThue@2026!';
 
+    public const ROOMMATE_EMAIL = 'roommate@phongtro.local';
+
+    public const ROOMMATE_PASSWORD = 'NguoiOChung@2026!';
+
+    /** Tạo dữ liệu mẫu admin, người thuê, phòng, hợp đồng, hóa đơn và yêu cầu liên quan. */
     public function run(): void
     {
         DB::transaction(function (): void {
             $adminId = $this->user(self::ADMIN_EMAIL, 'Quản trị phòng trọ', 'admin', self::ADMIN_PASSWORD);
             $tenantId = $this->user(self::TENANT_EMAIL, 'Nguyễn Minh Anh', 'user', self::TENANT_PASSWORD);
+            $roommateId = $this->user(self::ROOMMATE_EMAIL, 'Lê Hoàng Nam', 'user', self::ROOMMATE_PASSWORD);
             $now = now();
 
             $roomId = $this->room($adminId, 'Dãy A', 'P101', [
@@ -31,6 +37,12 @@ class RentalDemoSeeder extends Seeder
                 'house_rules' => 'Giữ yên tĩnh sau 22:00. Khóa cổng sau khi ra vào và phân loại rác đúng nơi quy định.',
             ]);
             $leaseId = $this->lease($roomId, $tenantId, 'Nguyễn Minh Anh', today()->subMonths(2)->startOfMonth(), today()->addMonths(9)->endOfMonth(), 2600000);
+            DB::table('rental_lease_members')->updateOrInsert(
+                ['lease_id' => $leaseId, 'email' => self::ROOMMATE_EMAIL],
+                ['user_id' => $roommateId, 'full_name' => 'Lê Hoàng Nam', 'phone' => null,
+                    'joined_on' => today()->subMonth()->toDateString(), 'left_on' => null,
+                    'created_at' => $now, 'updated_at' => $now],
+            );
             $this->invoices($leaseId, 2600000, 3500, 15000);
 
             $roomTwo = $this->room($adminId, 'Dãy A', 'P102', [
@@ -61,6 +73,7 @@ class RentalDemoSeeder extends Seeder
         });
     }
 
+    /** Tạo hoặc cập nhật tài khoản mẫu theo email rồi trả về ID của tài khoản. */
     private function user(string $email, string $name, string $role, string $password): int
     {
         DB::table('users')->updateOrInsert(['email' => $email], [
@@ -71,6 +84,7 @@ class RentalDemoSeeder extends Seeder
         return (int) DB::table('users')->where('email', $email)->value('id');
     }
 
+    /** Tạo hoặc cập nhật phòng mẫu theo chủ trọ, dãy và mã phòng. */
     private function room(int $ownerId, string $building, string $code, array $details): int
     {
         DB::table('rental_rooms')->updateOrInsert(
@@ -81,6 +95,7 @@ class RentalDemoSeeder extends Seeder
         return (int) DB::table('rental_rooms')->where('owner_id', $ownerId)->where('building', $building)->where('code', $code)->value('id');
     }
 
+    /** Tạo hoặc cập nhật hợp đồng mẫu, có thể để trống tài khoản người thuê liên kết. */
     private function lease(int $roomId, ?int $tenantId, string $tenantName, $startsOn, $endsOn, int $deposit): int
     {
         $match = ['room_id' => $roomId, 'starts_on' => $startsOn->toDateString()];
@@ -92,6 +107,7 @@ class RentalDemoSeeder extends Seeder
         return (int) DB::table('rental_leases')->where($match)->value('id');
     }
 
+    /** Tạo nhiều kỳ hóa đơn mẫu, gồm kỳ đã trả và kỳ hiện tại chưa trả. */
     private function invoices(int $leaseId, int $rent, int $electricityRate, int $waterRate): void
     {
         foreach ([90, 100, 110] as $index => $electricity) {
@@ -106,6 +122,7 @@ class RentalDemoSeeder extends Seeder
             $electricityRate, $waterRate, 80000, null);
     }
 
+    /** Tạo hoặc cập nhật một hóa đơn với số điện/nước, chi phí và trạng thái thanh toán. */
     private function invoice(int $leaseId, $period, $dueOn, int $electricity, int $water, int $rent,
         int $electricityRate, int $waterRate, int $service, $paidAt): void
     {

@@ -3,21 +3,21 @@
 namespace App\Http\Controllers\Admin\Rental;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\ReplyLeaseRequest as ReplyLeaseRequestData;
+use App\Models\LeaseRequest as LeaseRequestModel;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
-/** Admin actions for leaserequest records. */
+/** Xử lý phản hồi yêu cầu gia hạn hoặc trả phòng của người thuê. */
 class LeaseRequestController extends Controller
 {
-    public function replyLeaseRequest(Request $request, int $leaseRequest): RedirectResponse
+    /** Chấp nhận hoặc từ chối yêu cầu đang chờ thuộc hợp đồng của chủ trọ. */
+    public function replyLeaseRequest(ReplyLeaseRequestData $request, int $leaseRequest): RedirectResponse
     {
-        $data = $request->validate(['status' => 'required|in:accepted,declined', 'owner_reply' => 'nullable|string|max:1000']);
-        $leases = DB::table('rental_leases as l')->join('rental_rooms as r', 'r.id', '=', 'l.room_id')
-            ->where('r.owner_id', $request->user()->id)->select('l.id');
-        $updated = DB::table('rental_lease_requests')->where('id', $leaseRequest)->whereIn('lease_id', $leases)->where('status', 'pending')
-            ->update($data + ['updated_at' => now()]);
-        abort_unless($updated, 404);
+        $data = $request->validated();
+        $record = LeaseRequestModel::query()
+            ->whereHas('lease.room', fn ($query) => $query->where('owner_id', $request->user()->id))
+            ->where('status', 'pending')->findOrFail($leaseRequest);
+        $record->fill($data)->save();
 
         return back()->with('status', 'Đã phản hồi yêu cầu của người thuê.');
     }

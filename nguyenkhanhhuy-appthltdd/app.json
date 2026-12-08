@@ -24,7 +24,14 @@
       "expo-router",
       "expo-status-bar",
       "expo-sharing",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Ứng dụng cần quyền truy cập thư viện ảnh để bạn đăng hình ảnh sản phẩm pass đồ.",
+          "cameraPermission": "Ứng dụng cần quyền truy cập máy ảnh để bạn chụp hình sản phẩm pass đồ."
+        }
+      ]
     ]
   }
 }
