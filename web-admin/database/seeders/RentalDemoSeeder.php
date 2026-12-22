@@ -38,10 +38,9 @@ class RentalDemoSeeder extends Seeder
 
             $roomOne = $this->room($adminId, 'Dãy A', 'P101', [
                 'rent' => 2600000, 'electricity_rate' => 3500, 'water_rate' => 15000,
-                'wifi_name' => 'DayA-Resident', 'wifi_password' => 'PhongTroDemo2026',
-                'emergency_contact_name' => 'Ban quản lý', 'emergency_phone' => '0901234567',
-                'fire_safety_notes' => 'Bình chữa cháy cạnh cầu thang tầng 1. Lối thoát hiểm ở cuối hành lang.',
-                'house_rules' => 'Giữ yên tĩnh sau 22:00. Khóa cổng sau khi ra vào và phân loại rác đúng nơi quy định.',
+                'wifi_name' => null, 'wifi_password' => null,
+                'emergency_contact_name' => null, 'emergency_phone' => null,
+                'fire_safety_notes' => null, 'house_rules' => null,
             ]);
             $leaseOne = $this->lease($roomOne, $tenantId, 'Nguyễn Minh Anh', today()->subMonths(2)->startOfMonth(), today()->addMonths(9)->endOfMonth(), 2600000);
             DB::table('rental_lease_members')->updateOrInsert(
@@ -56,10 +55,9 @@ class RentalDemoSeeder extends Seeder
 
             $roomTwo = $this->room($adminId, 'Dãy A', 'P102', [
                 'rent' => 2400000, 'electricity_rate' => 3500, 'water_rate' => 15000,
-                'wifi_name' => 'DayA-Resident', 'wifi_password' => 'PhongTroDemo2026',
-                'emergency_contact_name' => 'Ban quản lý', 'emergency_phone' => '0901234567',
-                'fire_safety_notes' => 'Bình chữa cháy cạnh cầu thang tầng 1.',
-                'house_rules' => 'Giữ yên tĩnh sau 22:00.',
+                'wifi_name' => null, 'wifi_password' => null,
+                'emergency_contact_name' => null, 'emergency_phone' => null,
+                'fire_safety_notes' => null, 'house_rules' => null,
             ]);
             $leaseTwo = $this->lease($roomTwo, $neighborId, 'Trần Gia Bảo', today()->subMonth()->startOfMonth(), today()->addMonths(5)->endOfMonth(), 2400000);
             $this->invoice($leaseTwo, today()->startOfMonth()->subMonth(), today()->startOfMonth()->subMonth()->addDays(9), 78, 4, 2400000, 3500, 15000, 80000, now()->subDays(20));
@@ -67,8 +65,8 @@ class RentalDemoSeeder extends Seeder
 
             $roomThree = $this->room($adminId, 'Dãy A', 'P103', [
                 'rent' => 2500000, 'electricity_rate' => 3500, 'water_rate' => 15000,
-                'wifi_name' => 'DayA-Resident', 'wifi_password' => 'PhongTroDemo2026',
-                'emergency_contact_name' => 'Ban quản lý', 'emergency_phone' => '0901234567',
+                'wifi_name' => null, 'wifi_password' => null,
+                'emergency_contact_name' => null, 'emergency_phone' => null,
                 'fire_safety_notes' => null, 'house_rules' => null,
             ]);
             $leaseThree = $this->lease($roomThree, null, 'Phạm Thu Hà', today()->subMonths(5)->startOfMonth(), today()->addDays(20), 2500000);

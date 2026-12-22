@@ -15,6 +15,8 @@
             $initElectricCost = $initElectric * $initElectricRate;
             $initWaterCost = $initWater * $initWaterRate;
             $initTotal = $initRent + $initElectricCost + $initWaterCost + $initService;
+            $selectedPeriod = old('period', $record?->period?->format('Y-m') ?? today()->format('Y-m'));
+            $periodOptions = collect(range(-24, 24))->map(fn ($offset) => today()->startOfMonth()->addMonths($offset));
         @endphp
         <h3>Phiếu {{ $record ? '#'.$record->id : 'mới' }}</h3>
         @if($record)<p>Hợp đồng: {{ $leaseLabel($record->lease) }} · Trạng thái: {{ $record->paid_at ? 'Đã thu '.$record->paid_at : 'Chưa thu' }}</p>@endif
@@ -32,7 +34,13 @@
                     @endforeach
                 </select>
             </label>
-            <label>Kỳ thu<input type="month" name="period" value="{{ old('period', $record?->period?->format('Y-m') ?? today()->format('Y-m')) }}" required></label>
+            <label>Kỳ thu<select name="period" required>
+                @foreach($periodOptions as $periodOption)
+                    <option value="{{ $periodOption->format('Y-m') }}" @selected($periodOption->format('Y-m') === $selectedPeriod)>
+                        Tháng {{ $periodOption->month }} năm {{ $periodOption->year }}
+                    </option>
+                @endforeach
+            </select></label>
             <label>Hạn thanh toán<input type="date" name="due_on" value="{{ old('due_on', $record?->due_on?->format('Y-m-d') ?? today()->addDays(5)->toDateString()) }}" required></label>
             <label>Điện tiêu thụ (kWh)<input type="number" name="electricity" value="{{ old('electricity', $record?->electricity ?? 0) }}" min="0" step="1" required></label>
             <label>Nước tiêu thụ (m³)<input type="number" name="water" value="{{ old('water', $record?->water ?? 0) }}" min="0" step="1" required></label>

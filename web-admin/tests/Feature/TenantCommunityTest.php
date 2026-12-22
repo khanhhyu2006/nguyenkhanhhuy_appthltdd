@@ -293,6 +293,72 @@ class TenantCommunityTest extends TestCase
         $this->withTenantToken($authorToken)->postJson("/api/v1/tenant/parcels/{$claimedParcelId}/cancel")->assertNotFound();
     }
 
+    public function test_authors_can_edit_posts_and_edit_or_delete_own_comments_only(): void
+    {
+        Cache::flush();
+        $owner = $this->newUser('edit-owner@example.test', 'admin');
+        $author = $this->newUser('edit-author@example.test');
+        $neighbor = $this->newUser('edit-neighbor@example.test');
+        $roomId = DB::table('rental_rooms')->insertGetId([
+            'owner_id' => $owner->id, 'building' => 'Day G', 'code' => 'P701', 'rent' => 2700000,
+            'electricity_rate' => 3500, 'water_rate' => 15000, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $authorLease = $this->lease($roomId, $author);
+        $this->lease($roomId, $neighbor);
+
+        $authorToken = $author->createToken('test', ['tenant:read', 'tenant:write'])->plainTextToken;
+        $neighborToken = $neighbor->createToken('test', ['tenant:read', 'tenant:write'])->plainTextToken;
+
+        $postId = (int) $this->withTenantToken($authorToken)->postJson('/api/v1/tenant/community-posts', [
+            'lease_id' => $authorLease,
+            'kind' => 'market',
+            'title' => 'Pass ấm siêu tốc',
+            'body' => 'Mới dùng 2 tháng.',
+            'price' => 180000,
+            'item_condition' => 'good',
+        ])->assertCreated()->json('id');
+
+        // Hàng xóm không sửa được bài của tác giả.
+        $this->withTenantToken($neighborToken)->putJson("/api/v1/tenant/community-posts/{$postId}", [
+            'title' => 'Sửa trái phép',
+            'body' => 'Không được phép.',
+        ])->assertNotFound();
+
+        // Tác giả chỉnh sửa bài Pass đồ thành công.
+        $this->withTenantToken($authorToken)->putJson("/api/v1/tenant/community-posts/{$postId}", [
+            'title' => 'Pass ấm siêu tốc Inox',
+            'body' => 'Mới dùng 2 tháng, giảm giá nhanh.',
+            'price' => 120000,
+            'item_condition' => 'like_new',
+        ])->assertOk()
+            ->assertJsonPath('title', 'Pass ấm siêu tốc Inox')
+            ->assertJsonPath('price', 120000)
+            ->assertJsonPath('item_condition', 'like_new');
+
+        // Hàng xóm bình luận, tác giả bài viết không sửa/xóa bình luận của hàng xóm được.
+        $commentId = (int) $this->withTenantToken($neighborToken)->postJson("/api/v1/tenant/community-posts/{$postId}/comments", [
+            'body' => '100k được không bạn?',
+        ])->assertCreated()->json('id');
+
+        $this->withTenantToken($authorToken)->putJson("/api/v1/tenant/community-posts/{$postId}/comments/{$commentId}", [
+            'body' => 'Sửa hộ trái phép',
+        ])->assertNotFound();
+        $this->withTenantToken($authorToken)->deleteJson("/api/v1/tenant/community-posts/{$postId}/comments/{$commentId}")
+            ->assertNotFound();
+
+        // Chủ bình luận sửa rồi thu hồi thành công.
+        $this->withTenantToken($neighborToken)->putJson("/api/v1/tenant/community-posts/{$postId}/comments/{$commentId}", [
+            'body' => '110k tối nay mình qua lấy nhé!',
+        ])->assertOk()
+            ->assertJsonPath('body', '110k tối nay mình qua lấy nhé!')
+            ->assertJsonPath('edited', true);
+
+        $this->withTenantToken($neighborToken)->deleteJson("/api/v1/tenant/community-posts/{$postId}/comments/{$commentId}")
+            ->assertOk()
+            ->assertJsonPath('message', 'Đã thu hồi bình luận.');
+        $this->assertDatabaseMissing('rental_community_post_comments', ['id' => $commentId]);
+    }
+
     private function newUser(string $email, string $role = 'user'): User
     {
         $user = new User;

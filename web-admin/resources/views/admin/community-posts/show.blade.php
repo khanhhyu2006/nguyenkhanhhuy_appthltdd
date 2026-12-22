@@ -1,4 +1,4 @@
-{-- Chi tiết: Tin cộng đồng. --}
+{{-- Chi tiết: Tin cộng đồng. --}}
 @extends('admin.shell')
 @section('title', $title.' · Chi tiết')
 @section('content')

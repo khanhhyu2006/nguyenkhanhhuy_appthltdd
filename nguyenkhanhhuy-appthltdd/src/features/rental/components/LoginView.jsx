@@ -1,4 +1,4 @@
-// Tenant portal sign-in screen with clear accessibility labels and password visibility toggle.
+// Màn hình đăng nhập người thuê, có nhãn hỗ trợ truy cập và nút hiện mật khẩu.
 import { Building2, Eye, EyeOff, Lock, Mail, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { ImageBackground, Pressable, Text, TextInput, View } from 'react-native';
@@ -28,7 +28,7 @@ export default function LoginView({ email, setEmail, password, setPassword, busy
           </View>
           <Text style={s.heroTitle}>Quản lý phòng trọ gọn gàng ngay trên điện thoại</Text>
           <Text style={s.heroText}>
-            Theo dõi hóa đơn điện nước, báo hỏng nhanh, trao đổi hợp đồng và pass đồ cùng cư dân trong dãy.
+            Theo dõi hóa đơn điện nước, báo hỏng nhanh, trao đổi hợp đồng và thanh lý đồ cùng cư dân trong dãy.
           </Text>
         </View>
       </ImageBackground>
@@ -40,15 +40,15 @@ export default function LoginView({ email, setEmail, password, setPassword, busy
         </View>
 
         <View style={s.fieldGroup}>
-          <Text style={s.fieldLabel}>Email người thuê</Text>
+          <Text style={s.fieldLabel}>Gmail người thuê</Text>
           <View style={s.passwordRow}>
             <View style={{ paddingLeft: 12 }}>
               <Mail size={18} color={colors.inkMuted} />
             </View>
             <TextInput
               style={s.passwordInput}
-              accessibilityLabel="Email"
-              placeholder="ten@email.com"
+              accessibilityLabel="Gmail người thuê"
+              placeholder="ten@gmail.com"
               placeholderTextColor={colors.inkMuted}
               keyboardType="email-address"
               autoCapitalize="none"

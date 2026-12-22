@@ -1,4 +1,4 @@
-{-- Xác nhận xóa phiếu thu. --}
+{{-- Xác nhận xóa phiếu thu. --}}
 @extends('admin.shell')
 @section('title', $title)
 @section('content')

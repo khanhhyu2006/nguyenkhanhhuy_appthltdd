@@ -119,7 +119,7 @@
                 @if($record->tenantUser)
                     <label class="wide" style="display:flex;align-items:center;gap:10px;font-weight:650;">
                         <input type="checkbox" name="deactivate_account" value="1" style="width:18px;height:18px;" checked>
-                        Khóa tài khoản đăng nhập app ({{ $record->tenantUser->email }}) sau khi trả phòng (nếu không còn hợp đồng hiệu lực khác)
+                        Khóa tài khoản đăng nhập ứng dụng ({{ $record->tenantUser->email }}) sau khi trả phòng (nếu không còn hợp đồng hiệu lực khác)
                     </label>
                 @endif
 

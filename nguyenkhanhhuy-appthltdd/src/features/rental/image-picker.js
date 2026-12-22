@@ -1,4 +1,4 @@
-// Shared expo-image-picker helpers for product and repair photo attachments.
+// Hàm dùng chung để chọn ảnh món đồ và ảnh đính kèm yêu cầu sửa chữa.
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 

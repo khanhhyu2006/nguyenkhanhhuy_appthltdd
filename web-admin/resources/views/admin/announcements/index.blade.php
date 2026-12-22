@@ -1,4 +1,4 @@
-{{-- Trung tâm thông báo chung theo dãy trọ (đồng bộ hiển thị ngay trên app người thuê). --}}
+{{-- Trung tâm thông báo chung theo dãy trọ (đồng bộ hiển thị ngay trên ứng dụng người thuê). --}}
 @extends('admin.shell')
 @section('title', 'Thông báo dãy trọ')
 @section('content')

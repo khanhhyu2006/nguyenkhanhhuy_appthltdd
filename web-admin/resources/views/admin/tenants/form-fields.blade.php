@@ -15,25 +15,25 @@
                 <label>Số ngày trễ hạn để tự động trừ cọc<input type="number" name="overdue_offset_days" value="{{ old('overdue_offset_days', $record?->overdue_offset_days ?? 10) }}" min="1" max="90"></label>
             </div>
             @if(!$record)
-                <label>Email cấp tài khoản app (tuỳ chọn)<input type="email" name="tenant_email" value="{{ old('tenant_email') }}" maxlength="191" placeholder="Chưa có tài khoản sẽ tự tạo mới"></label>
+                <label>Gmail cấp tài khoản ứng dụng (tùy chọn)<input type="email" name="tenant_email" value="{{ old('tenant_email') }}" maxlength="191" placeholder="Chưa có tài khoản sẽ tự tạo mới"></label>
                 <label>Mật khẩu app (để trống sẽ tự sinh)<input type="text" name="tenant_password" value="{{ old('tenant_password') }}" minlength="8" maxlength="100" placeholder="Tối thiểu 8 ký tự"></label>
             @endif
             <div><button class="primary">{{ $record ? 'Lưu hợp đồng' : 'Tạo hợp đồng' }}</button></div>
         </form>
         @if($record)
-            <h3>Tài khoản người thuê chính</h3><p class="muted">Email hiện tại: {{ $record->tenantUser?->email ?? 'Chưa cấp tài khoản' }} · Nhập email mới để chủ trọ tự tạo tài khoản app và gắn vào hợp đồng.</p>
+            <h3>Tài khoản người thuê chính</h3><p class="muted">Gmail hiện tại: {{ $record->tenantUser?->email ?? 'Chưa cấp tài khoản' }} · Nhập Gmail mới để chủ trọ tự tạo tài khoản ứng dụng và gắn vào hợp đồng.</p>
             <form class="fields editor" method="post" action="{{ route('rentals.tenant.link', $record->id) }}">@csrf
-                <label>Email đăng nhập app<input type="email" name="email" value="{{ old('email', $record->tenantUser?->email) }}" placeholder="nguoithue@email.com" maxlength="191" required></label>
+                <label>Gmail đăng nhập ứng dụng<input type="email" name="email" value="{{ old('email', $record->tenantUser?->email) }}" placeholder="nguoithue@gmail.com" maxlength="191" required></label>
                 <label>Mật khẩu cấp mới (để trống sẽ tự sinh)<input type="text" name="password" minlength="8" maxlength="100" placeholder="Chỉ áp dụng khi tạo tài khoản mới"></label>
-                <div><button class="primary">Tạo / liên kết tài khoản app</button></div>
+                <div><button class="primary">Tạo / liên kết tài khoản ứng dụng</button></div>
             </form>
             <h3>Thành viên ở ghép</h3>
             @forelse($record->members as $member)<div class="member-line"><span>{{ $member->full_name }} · {{ $member->email ?: 'Chưa có email' }} · vào {{ $member->joined_on?->format('Y-m-d') }}{{ $member->left_on ? ' · đã rời '.$member->left_on->format('Y-m-d') : '' }}</span>@if(!$member->left_on)<form method="post" action="{{ route('rentals.lease.member.leave', [$record->id, $member->id]) }}" data-confirm="Ghi nhận người này đã rời phòng?">@csrf<button class="secondary">Đánh dấu đã rời</button></form>@endif</div>
             @empty<p class="empty">Chưa có thành viên ở ghép.</p>@endforelse
-            <p class="muted">Khi nhập email cho người ở ghép chưa có tài khoản, hệ thống tự tạo tài khoản app để đăng nhập ngay.</p>
+            <p class="muted">Khi nhập Gmail cho người ở ghép chưa có tài khoản, hệ thống tự tạo tài khoản ứng dụng để đăng nhập ngay.</p>
             <form class="fields editor" method="post" action="{{ route('rentals.lease.member', $record->id) }}">@csrf
                 <label>Họ tên<input name="full_name" value="{{ old('full_name') }}" maxlength="150" required></label>
-                <label>Email cấp tài khoản app<input type="email" name="email" value="{{ old('email') }}" maxlength="191" placeholder="Nhập email để tạo/liên kết app"></label>
+                <label>Gmail cấp tài khoản ứng dụng<input type="email" name="email" value="{{ old('email') }}" maxlength="191" placeholder="Nhập Gmail để tạo/liên kết tài khoản"></label>
                 <label>Mật khẩu app (để trống sẽ tự sinh)<input type="text" name="password" minlength="8" maxlength="100" placeholder="Tối thiểu 8 ký tự"></label>
                 <label>Số điện thoại<input name="phone" value="{{ old('phone') }}" maxlength="30"></label>
                 <label>Ngày vào ở<input type="date" name="joined_on" min="{{ $record->starts_on->format('Y-m-d') }}" max="{{ $record->ends_on->format('Y-m-d') }}" value="{{ old('joined_on', today()->max($record->starts_on)->min($record->ends_on)->format('Y-m-d')) }}" required></label>

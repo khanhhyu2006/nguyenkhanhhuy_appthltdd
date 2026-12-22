@@ -113,6 +113,15 @@ class RecordPageController extends Controller
     private function formChoices(Request $request): array
     {
         $rooms = Room::query()->where('owner_id', $request->user()->id)->orderBy('building')->orderBy('code')->get();
+        $occupiedRooms = Lease::query()
+            ->whereIn('room_id', $rooms->pluck('id'))
+            ->whereDate('starts_on', '<=', today())
+            ->whereDate('ends_on', '>=', today())
+            ->orderByDesc('starts_on')
+            ->get()
+            ->unique('room_id')
+            ->keyBy('room_id');
+        $rooms->each(fn (Room $room) => $room->setRelation('currentLease', $occupiedRooms->get($room->id)));
         $leases = Lease::query()->with('room')->whereHas('room', fn ($query) => $query->where('owner_id', $request->user()->id))
             ->orderByDesc('starts_on')->get();
 

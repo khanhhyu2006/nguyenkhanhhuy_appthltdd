@@ -27,8 +27,9 @@
                 <p class="muted">Mã phiếu: #{{ $record->id }} · Ngày in: {{ now()->format('d/m/Y H:i') }}</p>
             </div>
             <div class="receipt-status">
+                @php($paymentPending = !$record->paid_at && $record->paid_by_user_id && $record->payment_method)
                 <span class="badge {{ $record->paid_at ? 'active' : 'attention' }}">
-                    {{ $record->paid_at ? 'ĐÃ THANH TOÁN' : 'CHƯA THANH TOÁN' }}
+                    {{ $record->paid_at ? 'ĐÃ THU' : ($paymentPending ? 'CHỜ CHỦ TRỌ XÁC NHẬN' : 'CHƯA THANH TOÁN') }}
                 </span>
                 <p class="muted">Hạn thanh toán: <strong>{{ $record->due_on->format('d/m/Y') }}</strong></p>
             </div>
@@ -52,8 +53,10 @@
                 <strong>
                     @if($record->paid_at)
                         Đã thu lúc {{ $record->paid_at->format('d/m/Y H:i') }} ({{ $payMethods[$record->payment_method] ?? ($record->payment_method ?: 'Tiền mặt') }})
+                    @elseif($paymentPending)
+                        Người thuê đã báo chuyển khoản · chờ chủ trọ xác nhận
                     @else
-                        Chờ thanh toán
+                        Chưa thanh toán
                     @endif
                 </strong>
             </div>

@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -29,6 +30,7 @@ class LeaseController extends Controller
     public function lease(CreateLeaseRequest $request): JsonResponse|RedirectResponse
     {
         $data = $request->validated();
+        $data = $this->applySelectedTerm($data);
         $tenantEmail = filled($data['tenant_email'] ?? null) ? trim($data['tenant_email']) : null;
         $tenantPassword = $data['tenant_password'] ?? null;
         $leaseAttributes = Arr::only($data, ['room_id', 'tenant', 'starts_on', 'ends_on', 'deposit']) + [
@@ -75,6 +77,7 @@ class LeaseController extends Controller
     public function linkTenant(LinkTenantRequest $request, int $lease): RedirectResponse
     {
         $data = $request->validated();
+        $data = $this->applySelectedTerm($data);
         $provisioned = DB::transaction(function () use ($request, $lease, $data): array {
             $record = Lease::query()->whereHas('room', fn ($query) => $query->where('owner_id', $request->user()->id))
                 ->findOrFail($lease);
@@ -128,5 +131,21 @@ class LeaseController extends Controller
         $record->delete();
 
         return redirect()->route('rentals.section', ['section' => 'leases'])->with('status', 'Đã xóa hợp đồng.');
+    }
+
+    /** Tự tính ngày kết thúc theo thời hạn đã chọn, tính cả ngày kết thúc trong hợp đồng. */
+    private function applySelectedTerm(array $data): array
+    {
+        $months = (int) ($data['term_months'] ?? 0);
+        if (in_array($months, [3, 6, 12], true)) {
+            $data['ends_on'] = Carbon::parse($data['starts_on'])
+                ->addMonthsNoOverflow($months)
+                ->subDay()
+                ->toDateString();
+        }
+
+        unset($data['term_months']);
+
+        return $data;
     }
 }

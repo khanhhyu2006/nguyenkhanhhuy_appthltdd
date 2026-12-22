@@ -1,4 +1,4 @@
-// Notices & Repairs screen: building announcements, lease & consumption alerts, repair submission with photos & 4-step timeline.
+// Màn hình thông báo và sửa chữa: tin chung, cảnh báo hợp đồng/điện nước và tiến độ báo hỏng.
 import {
   AlertTriangle,
   BellRing,
@@ -26,7 +26,7 @@ import {
 import { captureCameraImage, pickLibraryImages } from '../image-picker';
 import s from '../styles';
 import { colors } from '../theme';
-import { date, money, offsetDate } from '../utils';
+import { date, formatDateInput, formatIsoToDisplayDate, money, offsetDate, parseDisplayDateToIso } from '../utils';
 import Action from './Action';
 import ImageLightbox from './ImageLightbox';
 
@@ -51,15 +51,18 @@ export default function NoticesSection({
   onCreateRepair,
   onOpenFinance,
   onOpenProfile,
+  onOpenRepairs,
+  onBack,
+  showRepairPage = false,
   onError,
 }) {
   const [lightbox, setLightbox] = useState({ visible: false, images: [], index: 0, title: '' });
   const quickDates = [
-    { label: 'Hôm nay', value: data?.today || offsetDate(0) },
-    { label: 'Ngày mai', value: offsetDate(1) },
-    { label: 'Ngày kia', value: offsetDate(2) },
+    { label: 'Hôm nay', value: formatIsoToDisplayDate(data?.today || offsetDate(0)) },
+    { label: 'Ngày mai', value: formatIsoToDisplayDate(offsetDate(1)) },
+    { label: 'Ngày kia', value: formatIsoToDisplayDate(offsetDate(2)) },
   ];
-  const dateValid = !repairPreferredDate.trim() || /^\d{4}-\d{2}-\d{2}$/.test(repairPreferredDate.trim());
+  const dateValid = !repairPreferredDate.trim() || Boolean(parseDisplayDateToIso(repairPreferredDate));
   const announcements = data.announcements ?? [];
   const repairPicked = repairImages ?? [];
   const remainingRepairSlots = Math.max(0, MAX_REPAIR_IMAGES - repairPicked.length);
@@ -90,6 +93,8 @@ export default function NoticesSection({
 
   return (
     <>
+      {!showRepairPage ? (
+        <>
       <View style={s.noticesHero}>
         <View style={s.heroTopRow}>
           <View style={s.heroPill}>
@@ -190,6 +195,135 @@ export default function NoticesSection({
             <Wrench size={19} color={colors.danger} />
           </View>
           <View style={{ flex: 1 }}>
+            <Text style={s.heading}>Báo hỏng &amp; bảo trì</Text>
+            <Text style={s.caption}>Gửi yêu cầu sửa chữa và theo dõi tiến độ tại trang riêng</Text>
+          </View>
+        </View>
+        <Action label="Mở trang bảo trì" variant="soft" icon={Wrench} onPress={onOpenRepairs} />
+      </View>
+
+      {(data.repairs ?? []).length ? (
+        <View style={{ gap: 10 }}>
+          <Text style={s.sectionTitle}>Lịch sử báo hỏng &amp; bảo trì</Text>
+          {(data.repairs ?? []).map((repair) => {
+            const done = repair.status === 'completed';
+            const hasSchedule = Boolean(repair.preferred_date || repair.preferred_time_slot);
+            const activeStepIndex = Math.max(
+              0,
+              repairTimelineSteps.findIndex((step) => step.key === repair.status),
+            );
+            const repairPhotos = Array.isArray(repair.images) ? repair.images : [];
+            return (
+              <View key={repair.id} style={s.card}>
+                <View style={s.line}>
+                  <Text style={[s.heading, { flex: 1 }]}>{repair.title}</Text>
+                  <View
+                    style={[
+                      s.badge,
+                      done
+                        ? { backgroundColor: colors.successSoft, borderColor: '#86EFAC' }
+                        : { backgroundColor: colors.blueSoft, borderColor: colors.blueBorder },
+                    ]}
+                  >
+                    <Text style={[s.badgeText, { color: done ? colors.success : colors.blue }]}>
+                      {repairStatus[repair.status] ?? repair.status}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Các bước xử lý yêu cầu sửa chữa */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 }}>
+                  {repairTimelineSteps.map((step, stepIdx) => {
+                    const reached = stepIdx <= activeStepIndex;
+                    return (
+                      <View key={step.key} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+                        <View
+                          style={{
+                            width: '100%',
+                            height: 5,
+                            borderRadius: 99,
+                            backgroundColor: reached ? (done ? colors.success : colors.primary) : colors.border,
+                          }}
+                        />
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                          {reached ? (
+                            <CheckCircle2 size={11} color={done ? colors.success : colors.primary} />
+                          ) : null}
+                          <Text
+                            style={[
+                              s.caption,
+                              {
+                                fontSize: 10.5,
+                                color: reached ? (done ? colors.success : colors.primary) : colors.inkMuted,
+                              },
+                            ]}
+                          >
+                            {step.label}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+
+                <Text style={s.bodyText}>{repair.description}</Text>
+
+                {repairPhotos.length ? (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.imageThumbRow}>
+                    {repairPhotos.map((img, idx) => (
+                      <Pressable
+                        key={img.id ?? `${repair.id}-img-${idx}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Xem ảnh báo hỏng ${idx + 1}`}
+                        onPress={() => setLightbox({ visible: true, images: repairPhotos, index: idx, title: repair.title })}
+                        style={s.thumbWrap}
+                      >
+                        <Image
+                          source={{ uri: resolveAssetUrl(img.url || img.uri) }}
+                          resizeMode="cover"
+                          style={s.thumbImage}
+                        />
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                ) : null}
+
+                {hasSchedule ? (
+                  <View style={[s.inlineHeading, { backgroundColor: colors.primarySoft, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10 }]}>
+                    <Clock size={15} color={colors.primary} />
+                    <Text style={[s.caption, { color: colors.primary }]}>
+                      Lịch hẹn có mặt: {repair.preferred_date ? date(repair.preferred_date) : 'Linh hoạt'}
+                      {repair.preferred_time_slot ? ` · ${repair.preferred_time_slot}` : ''}
+                    </Text>
+                  </View>
+                ) : null}
+                <Text style={s.caption}>Ngày gửi: {date(repair.created_at)}</Text>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+        </>
+      ) : (
+        <>
+      <View style={s.noticesHero}>
+        <View style={s.heroTopRow}>
+          <View style={s.heroPill}>
+            <Wrench size={14} color={colors.white} />
+            <Text style={s.heroPillText}>Yêu cầu sửa chữa</Text>
+          </View>
+          <Action label="Quay lại thông báo" variant="soft" size="sm" onPress={onBack} />
+        </View>
+        <Text style={[s.heroTitle, { fontSize: 21, lineHeight: 27 }]}>Báo hỏng &amp; bảo trì</Text>
+        <Text style={[s.heroText, { color: '#FFE4E6' }]}>Mô tả sự cố, hẹn thời gian có mặt và theo dõi tiến độ xử lý.</Text>
+      </View>
+
+      <View style={s.card}>
+        <View style={s.inlineHeading}>
+          <View style={[s.quickIconWrap, { backgroundColor: colors.dangerSoft }]}>
+            <Wrench size={19} color={colors.danger} />
+          </View>
+          <View style={{ flex: 1 }}>
             <Text style={s.heading}>Gửi yêu cầu báo hỏng &amp; bảo trì</Text>
             <Text style={s.caption}>Hẹn trước ngày giờ bạn có mặt tại phòng để chủ trọ / thợ đến đúng lúc</Text>
           </View>
@@ -247,7 +381,7 @@ export default function NoticesSection({
               />
             </View>
 
-            {/* Appointment Date & Time Slot Picker */}
+            {/* Chọn ngày và khung giờ hẹn */}
             <View style={[s.cardMuted, { gap: 10 }]}>
               <View style={s.inlineHeading}>
                 <Clock size={17} color={colors.primary} />
@@ -266,7 +400,7 @@ export default function NoticesSection({
                       style={[s.chip, selected && s.chipActive]}
                     >
                       <Text style={[s.chipText, selected && s.chipTextActive]}>
-                        {option.label} ({date(option.value).slice(0, 5)})
+                        {option.label} ({option.value.slice(0, 5)})
                       </Text>
                     </Pressable>
                   );
@@ -276,14 +410,15 @@ export default function NoticesSection({
               <TextInput
                 style={s.input}
                 accessibilityLabel="Ngày hẹn có mặt tại phòng"
-                placeholder="Hoặc nhập ngày khác (YYYY-MM-DD)"
+                placeholder="Hoặc nhập ngày khác (DD/MM/YYYY)"
                 placeholderTextColor={colors.inkMuted}
+                keyboardType="number-pad"
                 maxLength={10}
                 value={repairPreferredDate}
-                onChangeText={setRepairPreferredDate}
+                onChangeText={(value) => setRepairPreferredDate(formatDateInput(value))}
               />
               {!dateValid ? (
-                <Text style={s.error}>Nhập đúng định dạng ngày YYYY-MM-DD (ví dụ: {offsetDate(1)}).</Text>
+                <Text style={s.error}>Nhập đúng định dạng ngày DD/MM/YYYY (ví dụ: {formatIsoToDisplayDate(offsetDate(1))}).</Text>
               ) : null}
 
               <Text style={s.caption}>Chọn nhanh khung giờ bạn ở phòng:</Text>
@@ -315,7 +450,7 @@ export default function NoticesSection({
               />
             </View>
 
-            {/* Repair Photo Attachments */}
+            {/* Ảnh đính kèm yêu cầu sửa chữa */}
             <View style={s.imagePickerBox}>
               <View style={s.line}>
                 <View style={s.inlineHeading}>
@@ -389,108 +524,8 @@ export default function NoticesSection({
           <Text style={s.muted}>Bạn cần có hợp đồng đang hiệu lực để gửi yêu cầu sửa chữa.</Text>
         )}
       </View>
-
-      {(data.repairs ?? []).length ? (
-        <View style={{ gap: 10 }}>
-          <Text style={s.sectionTitle}>Lịch sử báo hỏng &amp; bảo trì</Text>
-          {(data.repairs ?? []).map((repair) => {
-            const done = repair.status === 'completed';
-            const hasSchedule = Boolean(repair.preferred_date || repair.preferred_time_slot);
-            const activeStepIndex = Math.max(
-              0,
-              repairTimelineSteps.findIndex((step) => step.key === repair.status),
-            );
-            const repairPhotos = Array.isArray(repair.images) ? repair.images : [];
-            return (
-              <View key={repair.id} style={s.card}>
-                <View style={s.line}>
-                  <Text style={[s.heading, { flex: 1 }]}>{repair.title}</Text>
-                  <View
-                    style={[
-                      s.badge,
-                      done
-                        ? { backgroundColor: colors.successSoft, borderColor: '#86EFAC' }
-                        : { backgroundColor: colors.blueSoft, borderColor: colors.blueBorder },
-                    ]}
-                  >
-                    <Text style={[s.badgeText, { color: done ? colors.success : colors.blue }]}>
-                      {repairStatus[repair.status] ?? repair.status}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* 4-Step Repair Progress Timeline */}
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 }}>
-                  {repairTimelineSteps.map((step, stepIdx) => {
-                    const reached = stepIdx <= activeStepIndex;
-                    return (
-                      <View key={step.key} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
-                        <View
-                          style={{
-                            width: '100%',
-                            height: 5,
-                            borderRadius: 99,
-                            backgroundColor: reached ? (done ? colors.success : colors.primary) : colors.border,
-                          }}
-                        />
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                          {reached ? (
-                            <CheckCircle2 size={11} color={done ? colors.success : colors.primary} />
-                          ) : null}
-                          <Text
-                            style={[
-                              s.caption,
-                              {
-                                fontSize: 10.5,
-                                color: reached ? (done ? colors.success : colors.primary) : colors.inkMuted,
-                              },
-                            ]}
-                          >
-                            {step.label}
-                          </Text>
-                        </View>
-                      </View>
-                    );
-                  })}
-                </View>
-
-                <Text style={s.bodyText}>{repair.description}</Text>
-
-                {repairPhotos.length ? (
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.imageThumbRow}>
-                    {repairPhotos.map((img, idx) => (
-                      <Pressable
-                        key={img.id ?? `${repair.id}-img-${idx}`}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Xem ảnh báo hỏng ${idx + 1}`}
-                        onPress={() => setLightbox({ visible: true, images: repairPhotos, index: idx, title: repair.title })}
-                        style={s.thumbWrap}
-                      >
-                        <Image
-                          source={{ uri: resolveAssetUrl(img.url || img.uri) }}
-                          resizeMode="cover"
-                          style={s.thumbImage}
-                        />
-                      </Pressable>
-                    ))}
-                  </ScrollView>
-                ) : null}
-
-                {hasSchedule ? (
-                  <View style={[s.inlineHeading, { backgroundColor: colors.primarySoft, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10 }]}>
-                    <Clock size={15} color={colors.primary} />
-                    <Text style={[s.caption, { color: colors.primary }]}>
-                      Lịch hẹn có mặt: {repair.preferred_date ? date(repair.preferred_date) : 'Linh hoạt'}
-                      {repair.preferred_time_slot ? ` · ${repair.preferred_time_slot}` : ''}
-                    </Text>
-                  </View>
-                ) : null}
-                <Text style={s.caption}>Ngày gửi: {date(repair.created_at)}</Text>
-              </View>
-            );
-          })}
-        </View>
-      ) : null}
+        </>
+      )}
 
       <ImageLightbox
         visible={lightbox.visible}

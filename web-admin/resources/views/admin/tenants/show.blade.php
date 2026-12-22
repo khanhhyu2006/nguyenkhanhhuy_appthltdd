@@ -1,4 +1,4 @@
-{-- Chi tiết: Người thuê. --}
+{{-- Chi tiết: Người thuê. --}}
 @extends('admin.shell')
 @section('title', $title.' · Chi tiết')
 @section('content')

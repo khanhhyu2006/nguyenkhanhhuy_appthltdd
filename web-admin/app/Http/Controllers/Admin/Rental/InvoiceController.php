@@ -10,6 +10,7 @@ use App\Models\Lease;
 use App\Models\Room;
 use App\Services\AuditLogger;
 use App\Services\DepositLedgerService;
+use App\Services\ExpoPushService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,6 +25,7 @@ class InvoiceController extends Controller
     public function __construct(
         private readonly DepositLedgerService $depositLedger,
         private readonly AuditLogger $audit,
+        private readonly ExpoPushService $push,
     ) {}
 
     /** Hiển thị bảng chốt chỉ số điện nước hàng loạt theo dãy trọ và kỳ hóa đơn. */
@@ -110,6 +112,7 @@ class InvoiceController extends Controller
             $totalNet = 0;
             $offsetCount = 0;
             $offsetTotal = 0;
+            $pushTargets = [];
 
             foreach ($selectedRows as $row) {
                 $lease = Lease::query()->with('room')
@@ -159,15 +162,32 @@ class InvoiceController extends Controller
                 $grossTotal = $rent + $electricityCost + $waterCost + $serviceCost;
 
                 $created++;
-                $totalNet += max(0, $grossTotal - $offsetAmount);
+                $netDue = max(0, $grossTotal - $offsetAmount);
+                $totalNet += $netDue;
+                $pushTargets[] = [
+                    'lease' => $lease,
+                    'invoice_id' => $createdInvoice->id,
+                    'total' => $netDue,
+                ];
                 if ($offsetAmount > 0) {
                     $offsetCount++;
                     $offsetTotal += $offsetAmount;
                 }
             }
 
-            return compact('created', 'skipped', 'totalNet', 'offsetCount', 'offsetTotal');
+            return compact('created', 'skipped', 'totalNet', 'offsetCount', 'offsetTotal', 'pushTargets');
         });
+
+        foreach ($result['pushTargets'] as $target) {
+            $lease = $target['lease'];
+            $this->push->notifyLeaseTenants(
+                $lease,
+                'Hóa đơn tháng mới · '.$lease->room->code,
+                sprintf('Kỳ %s đã phát hành. Tổng phải thanh toán: %s ₫.', $period, number_format($target['total'], 0, ',', '.')),
+                ['route' => '/tai-chinh', 'type' => 'invoice_created', 'invoice_id' => $target['invoice_id']],
+            );
+        }
+        unset($result['pushTargets']);
 
         $parts = [
             sprintf('Đã phát hành %d phiếu thu kỳ %s', $result['created'], $period),
@@ -255,12 +275,22 @@ class InvoiceController extends Controller
             );
 
             return [
+                'lease' => $lease,
+                'invoice_id' => $createdInvoice->id,
+                'period' => substr($data['period'], 0, 7),
                 'rent' => $rent,
                 'gross_total' => $grossTotal,
                 'offset' => $offsetAmount,
                 'total' => max(0, $grossTotal - $offsetAmount),
             ];
         });
+
+        $this->push->notifyLeaseTenants(
+            $summary['lease'],
+            'Hóa đơn tháng mới · '.$summary['lease']->room->code,
+            sprintf('Kỳ %s đã phát hành. Tổng phải thanh toán: %s ₫.', $summary['period'], number_format($summary['total'], 0, ',', '.')),
+            ['route' => '/tai-chinh', 'type' => 'invoice_created', 'invoice_id' => $summary['invoice_id']],
+        );
 
         $message = $summary['offset'] > 0
             ? sprintf(
@@ -280,7 +310,7 @@ class InvoiceController extends Controller
     /** Đánh dấu phiếu thu của phòng thuộc chủ trọ hiện tại là đã thanh toán. */
     public function paid(Request $request, int $invoice): JsonResponse|RedirectResponse
     {
-        $row = Invoice::query()->whereHas('lease.room', fn ($query) => $query->where('owner_id', $request->user()->id))
+        $row = Invoice::query()->with('lease.room')->whereHas('lease.room', fn ($query) => $query->where('owner_id', $request->user()->id))
             ->findOrFail($invoice);
         if ($row->paid_at === null) {
             $row->paid_at = now();
@@ -292,11 +322,17 @@ class InvoiceController extends Controller
                 'invoice.paid',
                 'invoice',
                 $row->id,
-                sprintf('Xác nhận đã thu tiền phiếu #%d (%s).', $row->id, $row->payment_method),
+                sprintf('Xác nhận đã nhận tiền phiếu #%d (%s).', $row->id, $row->payment_method),
+            );
+            $this->push->notifyLeaseTenants(
+                $row->lease,
+                'Đã xác nhận thanh toán · '.$row->lease->room->code,
+                sprintf('Chủ trọ đã xác nhận nhận tiền phiếu kỳ %s.', $row->period->format('Y-m')),
+                ['route' => '/tai-chinh', 'type' => 'invoice_paid', 'invoice_id' => $row->id],
             );
         }
 
-        return $request->expectsJson() ? response()->json(['message' => 'Đã ghi nhận thanh toán.']) : back()->with('status', 'Đã ghi nhận thanh toán.');
+        return $request->expectsJson() ? response()->json(['message' => 'Đã xác nhận nhận được tiền.']) : back()->with('status', 'Đã xác nhận nhận được tiền.');
     }
 
     /** Sửa phiếu chưa thu và tính lại tiền theo đơn giá hiện tại của phòng. */
@@ -334,6 +370,10 @@ class InvoiceController extends Controller
         ]);
         $record->lease_id = $lease->id;
         $record->period = $period;
+        $record->payment_method = null;
+        $record->payment_reference = null;
+        $record->payment_note = null;
+        $record->paid_by_user_id = null;
         $record->save();
 
         $message = sprintf(

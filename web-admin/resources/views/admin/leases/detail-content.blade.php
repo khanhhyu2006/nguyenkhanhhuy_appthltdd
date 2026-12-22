@@ -10,7 +10,7 @@
         <h3>{{ $leaseLabel($record) }}</h3><p>Người thuê chính: {{ $record->tenant }}</p><p>Thời hạn: {{ $record->starts_on->format('Y-m-d') }} – {{ $record->ends_on->format('Y-m-d') }}</p>
         <p>Tiền cọc ban đầu: <strong>{{ number_format($record->deposit,0,',','.') }} ₫</strong> · Số dư cọc còn lại: <strong>{{ number_format($record->deposit_balance ?? $record->deposit,0,',','.') }} ₫</strong></p>
         <p class="muted">Quy tắc cọc: {{ $record->allow_last_month_offset ? 'Được cấn trừ tháng cuối khi báo nghỉ trước '.$record->move_out_notice_days.' ngày' : 'Không áp dụng cấn trừ tháng cuối' }} · {{ $record->auto_offset_overdue ? 'Tự động trừ dần cọc nếu trễ hạn quá '.$record->overdue_offset_days.' ngày' : 'Không tự động trừ cọc khi quá hạn' }}</p>
-        <p>Tài khoản app: {{ $record->tenantUser?->email ?: 'Chưa liên kết' }}</p>
+        <p>Tài khoản ứng dụng: {{ $record->tenantUser?->email ?: 'Chưa liên kết' }}</p>
         <div class="table-actions">
             <a class="button-link primary" href="{{ route('rentals.lease.checkout', $record->id) }}">
                 {{ $record->settled_at ? 'Xem biên bản quyết toán trả phòng' : 'Quyết toán & trả phòng' }}
@@ -40,7 +40,7 @@
         <form class="fields editor" method="post" action="{{ route('rentals.deposit.adjust', $record->id) }}">@csrf
             <label>Điều chỉnh sổ cọc<select name="type" required><option value="deduction">Khấu trừ thiệt hại / sửa chữa</option><option value="refund">Hoàn trả cọc khi trả phòng</option><option value="top_up">Bổ sung thêm tiền cọc</option></select></label>
             <label>Số tiền (₫)<input type="number" name="amount" min="1" required></label>
-            <label class="wide">Lý do biến động (hiển thị minh bạch trên app người thuê)<input name="reason" maxlength="500" placeholder="Ví dụ: Hoàn trả cọc còn lại sau khi kiểm tra bàn giao phòng" required></label>
+            <label class="wide">Lý do biến động (hiển thị minh bạch trên ứng dụng người thuê)<input name="reason" maxlength="500" placeholder="Ví dụ: Hoàn trả cọc còn lại sau khi kiểm tra bàn giao phòng" required></label>
             <div><button>Ghi nhận biến động cọc</button></div>
         </form>
         <div class="table-scroll"><table class="admin-table"><thead><tr><th>Thời gian</th><th>Loại giao dịch</th><th>Biến động</th><th>Số dư sau GD</th><th>Lý do</th></tr></thead><tbody>

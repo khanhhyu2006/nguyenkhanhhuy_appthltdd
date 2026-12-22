@@ -1,4 +1,4 @@
-{-- Create hợp đồng thuê: biểu mẫu riêng theo nghiệp vụ. --}
+{{-- Create hợp đồng thuê: biểu mẫu riêng theo nghiệp vụ. --}}
 @extends('admin.shell')
 @section('title', $title)
 @section('content')

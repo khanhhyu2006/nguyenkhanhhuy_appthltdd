@@ -1,4 +1,4 @@
-{-- Chi tiết: Yêu cầu sửa chữa. --}
+{{-- Chi tiết: Yêu cầu sửa chữa. --}}
 @extends('admin.shell')
 @section('title', $title.' · Chi tiết')
 @section('content')

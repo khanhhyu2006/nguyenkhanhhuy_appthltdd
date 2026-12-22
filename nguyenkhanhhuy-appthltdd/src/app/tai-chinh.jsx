@@ -1,2 +1,2 @@
-// Route anchor for household finances and invoices; content lives in RentalHome.jsx.
+// Điểm định tuyến cho tài chính và phiếu thu; nội dung nằm trong RentalHome.jsx.
 export default function BillsRoute() { return null; }

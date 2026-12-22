@@ -18,6 +18,7 @@
             <button type="button" class="filter-pill is-active" data-filter-status="all">Tất cả</button>
             <button type="button" class="filter-pill" data-filter-status="overdue">Quá hạn</button>
             <button type="button" class="filter-pill" data-filter-status="unpaid">Chưa thu</button>
+            <button type="button" class="filter-pill" data-filter-status="pending_confirmation">Chờ xác nhận</button>
             <button type="button" class="filter-pill" data-filter-status="paid">Đã thu</button>
         </div>
         <span class="muted" data-filter-count></span>
@@ -41,8 +42,9 @@
                     @php
                         $payMethods = ['bank_transfer' => 'Chuyển khoản QR', 'momo' => 'Ví MoMo', 'vnpay' => 'VNPay QR', 'zalopay' => 'ZaloPay', 'deposit_offset' => 'Cấn trừ tiền cọc', 'cash' => 'Tiền mặt'];
                         $isPaid = $invoice->paid_at !== null;
+                        $isPendingConfirmation = !$isPaid && $invoice->paid_by_user_id !== null && $invoice->payment_method !== null;
                         $isOverdue = !$isPaid && $invoice->due_on < $today;
-                        $rowStatus = $isPaid ? 'paid' : ($isOverdue ? 'overdue' : 'unpaid');
+                        $rowStatus = $isPaid ? 'paid' : ($isPendingConfirmation ? 'pending_confirmation' : ($isOverdue ? 'overdue' : 'unpaid'));
                     @endphp
                     <tr data-filter-row data-status="{{ $rowStatus }}">
                         <td><strong>{{ substr($invoice->period, 0, 7) }}</strong><small>{{ $leaseNames[$invoice->lease_id] }}</small></td>
@@ -58,9 +60,10 @@
                         <td><strong>{{ number_format($invoice->total, 0, ',', '.') }} ₫</strong></td>
                         <td>
                             <span @class(['badge', 'active' => $isPaid, 'attention' => $isOverdue])>
-                                {{ $isPaid ? 'Đã thu' : ($isOverdue ? 'Quá hạn' : 'Chưa thu') }}
+                                {{ $isPaid ? 'Đã thu' : ($isPendingConfirmation ? 'Chờ xác nhận' : ($isOverdue ? 'Quá hạn' : 'Chưa thu')) }}
                             </span>
-                            <small>Hạn: {{ $invoice->due_on }}@if($isPaid && $invoice->payment_method) · {{ $payMethods[$invoice->payment_method] ?? $invoice->payment_method }}@endif</small>
+                            <small>Hạn: {{ $invoice->due_on }}@if(($isPaid || $isPendingConfirmation) && $invoice->payment_method) · {{ $payMethods[$invoice->payment_method] ?? $invoice->payment_method }}@endif</small>
+                            @if($isPendingConfirmation)<small>Người báo đã chuyển: {{ $invoice->payment_submitter_name ?: 'Người thuê' }}</small>@endif
                             @if($invoice->payment_reference)<small>Mã GD: {{ $invoice->payment_reference }}</small>@endif
                         </td>
                         <td>
@@ -68,6 +71,9 @@
                                 <a class="button-link" href="{{ route('rentals.record.show', ['type' => 'invoice', 'record' => $invoice->id]) }}">Chi tiết</a>
                                 <a class="button-link" href="{{ route('rentals.invoice.print', $invoice->id) }}" target="_blank" rel="noopener">In phiếu</a>
                                 @if(!$isPaid)
+                                    @if($isPendingConfirmation)
+                                        <form method="post" action="{{ route('rentals.paid', $invoice->id) }}" data-confirm="Chỉ xác nhận nếu bạn đã kiểm tra và nhận đủ tiền.">@csrf<button class="primary">Xác nhận đã nhận tiền</button></form>
+                                    @endif
                                     <a class="button-link" href="{{ route('rentals.record.edit', ['type' => 'invoice', 'record' => $invoice->id]) }}">Sửa</a>
                                     <a class="button-link danger-link" href="{{ route('rentals.record.delete.confirm', ['type' => 'invoice', 'record' => $invoice->id]) }}">Xóa</a>
                                 @endif

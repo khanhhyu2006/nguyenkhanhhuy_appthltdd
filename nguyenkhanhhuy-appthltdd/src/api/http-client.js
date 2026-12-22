@@ -1,9 +1,10 @@
-// Shared HTTP transport for app APIs. Set EXPO_PUBLIC_RENTAL_API_URL when the
-// Laravel server is not reachable through the local emulator defaults.
+// EXPO_PUBLIC_RENTAL_API_URL is embedded into the app bundle at build time.
+// Set it to a reachable server URL for real devices and APK builds.
 import { Platform } from 'react-native';
 
 const fallbackHost = Platform.OS === 'android' ? 'http://10.0.2.2:8000' : 'http://127.0.0.1:8000';
-export const apiBaseUrl = (process.env.EXPO_PUBLIC_RENTAL_API_URL || fallbackHost).replace(/\/+$/, '');
+const configuredApiUrl = (process.env.EXPO_PUBLIC_RENTAL_API_URL || '').trim();
+export const apiBaseUrl = (configuredApiUrl || fallbackHost).replace(/\/+$/, '');
 
 export function resolveAssetUrl(url) {
   if (!url || typeof url !== 'string') return '';

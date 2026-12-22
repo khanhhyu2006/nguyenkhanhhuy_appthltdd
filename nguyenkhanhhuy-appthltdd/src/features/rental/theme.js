@@ -1,4 +1,4 @@
-// Semantic design tokens for the Nhà Trọ mobile tenant experience (Modern Residential Sapphire & Emerald palette).
+// Màu sắc và quy tắc giao diện dùng chung cho ứng dụng người thuê Nhà Trọ.
 export const colors = {
   bg: '#F4F7FB',
   surface: '#FFFFFF',
@@ -83,7 +83,7 @@ export const pageThemes = {
     accentDark: '#9A3412',
     soft: '#FFF7ED',
     border: '#FED7AA',
-    badgeLabel: 'Góc Pass đồ & Dãy trọ',
+    badgeLabel: 'Góc thanh lý đồ & Dãy trọ',
   },
   '/thong-bao': {
     bg: '#FFF5F6',
@@ -100,6 +100,22 @@ export const pageThemes = {
     soft: '#F5F3FF',
     border: '#DDD6FE',
     badgeLabel: 'Hợp đồng & Sổ tay',
+  },
+  '/tam-tru': {
+    bg: '#F1F7FF',
+    accent: '#1D4ED8',
+    accentDark: '#1E3A8A',
+    soft: '#EFF6FF',
+    border: '#BFDBFE',
+    badgeLabel: 'Hồ sơ cư trú',
+  },
+  '/yeu-cau-hop-dong': {
+    bg: '#FFFBF1',
+    accent: '#A16207',
+    accentDark: '#854D0E',
+    soft: '#FEFCE8',
+    border: '#FDE68A',
+    badgeLabel: 'Gia hạn & trả phòng',
   },
 };
 

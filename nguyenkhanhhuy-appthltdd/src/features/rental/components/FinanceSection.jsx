@@ -1,4 +1,4 @@
-// Finance screen: 6-month electricity/water chart, bill estimator, roommate splitter with clipboard copy, and invoice history.
+// Màn hình tài chính: biểu đồ điện nước sáu tháng, ước tính hóa đơn, chia tiền ở ghép và lịch sử phiếu thu.
 import * as Clipboard from 'expo-clipboard';
 import {
   BarChart3,
@@ -11,6 +11,7 @@ import {
   CreditCard,
   Droplets,
   Home,
+  Share2,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -51,6 +52,7 @@ export default function FinanceSection({
   busy,
   onLoadPage,
   onPayInvoice,
+  onShareReceipt,
 }) {
   const [chartMetric, setChartMetric] = useState('electricity');
   const [estElectric, setEstElectric] = useState('');
@@ -64,7 +66,8 @@ export default function FinanceSection({
   }
 
   const latestStatus = latest ? status(latest, data.today) : null;
-  const isOverdue = latest && !latest.paid_at && latest.due_on < data.today;
+  const latestPending = latest?.payment_status === 'pending_confirmation';
+  const isOverdue = latest && !latest.paid_at && !latestPending && latest.due_on < data.today;
 
   const chartSeries = useMemo(() => {
     const sorted = [...invoices]
@@ -129,7 +132,7 @@ export default function FinanceSection({
       setSplitCopied(true);
       setTimeout(() => setSplitCopied(false), 2000);
     } catch {
-      // Ignore clipboard failures on restricted environments.
+      // Bỏ qua lỗi bộ nhớ tạm trên môi trường bị hạn chế.
     }
   }
 
@@ -174,7 +177,12 @@ export default function FinanceSection({
             Đã cấn trừ từ tiền cọc: -{money(latest.deposit_offset_amount)}
           </Text>
         ) : null}
-        {latest && !latest.paid_at ? (
+        {latestPending ? (
+          <View style={[s.cardMuted, { backgroundColor: colors.amberSoft, borderColor: colors.amberBorder }]}>
+            <Text style={[s.caption, { color: colors.amberDark }]}>Bạn đã báo chuyển tiền. Phiếu sẽ chuyển sang “Đã thu” sau khi chủ trọ xác nhận nhận được tiền.</Text>
+          </View>
+        ) : null}
+        {latest && !latest.paid_at && !latestPending ? (
           <Action
             label={`Thanh toán ngay · ${money(latest.total)}`}
             variant="amber"
@@ -202,7 +210,7 @@ export default function FinanceSection({
         })}
       </View>
 
-      {/* Feature 1A: 6-Month Electricity & Water Usage Bar Chart */}
+      {/* Biểu đồ cột điện và nước trong sáu tháng */}
       {chartSeries.length ? (
         <View style={[s.card, { borderTopWidth: 3, borderTopColor: colors.emerald }]}>
           <View style={s.line}>
@@ -280,7 +288,7 @@ export default function FinanceSection({
         </View>
       ) : null}
 
-      {/* Feature 1B: Monthly Bill Estimator */}
+      {/* Ước tính hóa đơn hằng tháng */}
       {estimate ? (
         <View style={s.card}>
           <View style={s.inlineHeading}>
@@ -346,7 +354,7 @@ export default function FinanceSection({
         </View>
       ) : null}
 
-      {/* Feature 1C: Roommate Bill Splitter with 1-tap Copy */}
+      {/* Chia hóa đơn cho người ở ghép và sao chép nhanh */}
       {latest ? (
         <View style={s.card}>
           <View style={s.line}>
@@ -495,7 +503,8 @@ export default function FinanceSection({
       {invoices.length ? (
         invoices.map((invoice) => {
           const invStatus = status(invoice, data.today);
-          const overdue = !invoice.paid_at && invoice.due_on < data.today;
+          const paymentPending = invoice.payment_status === 'pending_confirmation';
+          const overdue = !invoice.paid_at && !paymentPending && invoice.due_on < data.today;
           const expanded = Boolean(expandedInvoices[invoice.id]);
           const summaryAmount = fee ? invoice[fee] : invoice.total;
           return (
@@ -598,6 +607,12 @@ export default function FinanceSection({
                         <Text style={[s.caption, { color: colors.inkSecondary }]}>Mã giao dịch: {invoice.payment_reference}</Text>
                       ) : null}
                     </View>
+                  ) : paymentPending ? (
+                    <View style={[s.cardMuted, { gap: 4, backgroundColor: colors.amberSoft, borderColor: colors.amberBorder }]}>
+                      <Text style={[s.caption, { color: colors.amberDark }]}>Đã gửi báo thanh toán · đang chờ chủ trọ xác nhận đã nhận tiền.</Text>
+                      {invoice.payment_method ? <Text style={[s.caption, { color: colors.inkSecondary }]}>{paymentMethodLabels[invoice.payment_method] ?? invoice.payment_method}</Text> : null}
+                      {invoice.payment_reference ? <Text style={[s.caption, { color: colors.inkSecondary }]}>Mã giao dịch: {invoice.payment_reference}</Text> : null}
+                    </View>
                   ) : (
                     <Action
                       label={`Thanh toán phiếu này · ${money(invoice.total)}`}
@@ -607,6 +622,14 @@ export default function FinanceSection({
                       onPress={() => onPayInvoice?.(invoice)}
                     />
                   )}
+                  <Action
+                    label={invoice.paid_at ? 'Chia sẻ / Tải biên lai' : 'Chia sẻ phiếu thu'}
+                    variant="outline"
+                    icon={Share2}
+                    size="sm"
+                    disabled={busy}
+                    onPress={() => onShareReceipt?.(invoice)}
+                  />
                 </>
               ) : null}
             </View>

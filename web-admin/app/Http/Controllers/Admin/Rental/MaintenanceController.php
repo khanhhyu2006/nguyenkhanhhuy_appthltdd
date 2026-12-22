@@ -10,6 +10,7 @@ use App\Http\Requests\Admin\UpdateMaintenanceRequest;
 use App\Models\Maintenance;
 use App\Models\Repair;
 use App\Models\Room;
+use App\Services\ExpoPushService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,16 +18,30 @@ use Illuminate\Http\Request;
 /** Quản lý yêu cầu sửa chữa của người thuê và lịch bảo trì phòng. */
 class MaintenanceController extends Controller
 {
+    public function __construct(private readonly ExpoPushService $push) {}
+
     /** Chuyển yêu cầu sửa chữa qua các bước tiếp nhận, lên lịch và hoàn tất. */
     public function advanceRepair(AdvanceRepairRequest $request, int $repair): RedirectResponse
     {
-        $record = Repair::query()->whereHas('lease.room', fn ($query) => $query->where('owner_id', $request->user()->id))
+        $record = Repair::query()->with('lease.room')->whereHas('lease.room', fn ($query) => $query->where('owner_id', $request->user()->id))
             ->findOrFail($repair);
         $expected = $request->validated('status');
         $next = ['submitted' => 'accepted', 'accepted' => 'scheduled', 'scheduled' => 'completed'][$expected];
         if ($record->status === $expected) {
             $record->status = $next;
             $record->save();
+
+            $statusLabels = [
+                'accepted' => 'Chủ trọ đã tiếp nhận',
+                'scheduled' => 'Đã hẹn lịch sửa chữa',
+                'completed' => 'Đã hoàn tất sửa chữa',
+            ];
+            $this->push->notifyLeaseTenants(
+                $record->lease,
+                'Cập nhật sửa chữa · '.$record->lease->room->code,
+                sprintf('"%s": %s.', $record->title, $statusLabels[$next] ?? $next),
+                ['route' => '/thong-bao', 'type' => 'repair_updated', 'repair_id' => $record->id, 'status' => $next],
+            );
         }
 
         return back()->with('status', 'Đã cập nhật yêu cầu sửa chữa.');

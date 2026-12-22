@@ -62,20 +62,43 @@ Các endpoint sau đăng nhập dùng middleware `EnsureTenantAccess`; lớp nà
 | Phần | File chính | Vai trò |
 | --- | --- | --- |
 | Route quản trị | `web-admin/routes/web.php` | Nối URL quản trị với controller theo chức năng. |
-| Dashboard/list | `app/Http/Controllers/Admin/Rental/DashboardController.php` | Tải dữ liệu tổng quan và danh sách cho các mục quản trị. |
+| Tổng quan/danh sách | `app/Http/Controllers/Admin/Rental/DashboardController.php` | Tải dữ liệu tổng quan và danh sách cho các mục quản trị. |
 | Phòng | `app/Http/Controllers/Admin/Rental/RoomController.php` | Tạo phòng, sửa sổ tay và hướng dẫn an toàn. |
 | Hợp đồng | `.../Rental/LeaseController.php`, `LeaseRequestController.php` | Quản lý hợp đồng, liên kết người thuê và phản hồi yêu cầu. |
 | Hóa đơn | `.../Rental/InvoiceController.php` | Lập hóa đơn và ghi nhận đã thu. |
 | Bảo trì | `.../Rental/MaintenanceController.php` | Lịch bảo trì và trạng thái báo hỏng. |
 | Duyệt cộng đồng | `.../Rental/CommunityModerationController.php` | Duyệt hoặc từ chối tin ở ghép/sang nhượng. |
 | Giao diện | `resources/views/admin/` | Blade hiển thị trang, sidebar và biểu mẫu. |
-| Database | `database/migrations/`, `database/seeders/` | Tạo cấu trúc MySQL và nạp dữ liệu demo. |
+| Cơ sở dữ liệu | `database/migrations/`, `database/seeders/` | Tạo cấu trúc MySQL và nạp dữ liệu mẫu. |
 
 Các thao tác nghiệp vụ đọc/ghi chính dùng Eloquent Models trong `app/Models/`; kiểm tra đầu vào được tách vào `app/Http/Requests/`; API trang tổng quan được định dạng qua `app/Http/Resources/TenantOverviewResource.php`. Các truy vấn thống kê hoặc join tổng hợp có thể tiếp tục dùng Query Builder.
 
 ## Chạy dự án
 
 Hướng dẫn cài đặt, database và tài khoản demo nằm trong [web-admin/README.md](web-admin/README.md). App chạy tại thư mục `nguyenkhanhhuy-appthltdd` bằng `npm run web`; Laravel chạy tại `web-admin` bằng `start-admin.cmd` trên Windows.
+
+## Chạy app trên điện thoại Android thật
+
+APK phải được build với URL máy chủ mà điện thoại truy cập được. `127.0.0.1` và `10.0.2.2` chỉ dùng cho máy tính hoặc Android Emulator; chúng không trỏ tới máy tính từ điện thoại thật.
+
+1. Kết nối điện thoại và máy tính vào cùng Wi-Fi. Trên Windows chạy `ipconfig` và lấy địa chỉ IPv4 của máy tính, ví dụ `192.168.1.20`.
+2. Chạy `web-admin/start-admin.cmd`. Server lắng nghe trên mạng LAN ở cổng `8000`; nếu Windows Firewall hỏi, cho phép PHP trên mạng riêng.
+3. Với Expo chạy trực tiếp từ máy tính, tạo file `nguyenkhanhhuy-appthltdd/.env.local` từ `.env.example` rồi đặt `EXPO_PUBLIC_RENTAL_API_URL=http://<IPv4-máy-tính>:8000`.
+4. Với APK EAS, đặt cùng biến trong môi trường `preview` của dự án Expo. Chạy một lần:
+
+   ```powershell
+   cd nguyenkhanhhuy-appthltdd
+   npx eas-cli@latest login
+   npx eas-cli@latest init
+   npx eas-cli@latest env:set --name EXPO_PUBLIC_RENTAL_API_URL --value "http://192.168.1.20:8000" --environment preview --visibility plaintext
+   npm run build:apk
+   ```
+
+   Chạy `eas init` một lần để liên kết thư mục app với tài khoản Expo của bạn. Thay `192.168.1.20` bằng IPv4 thật của máy chạy Laravel. Lệnh build tạo APK cài thử theo profile `preview` trong `eas.json`.
+
+URL được đóng gói vào APK khi build. Nếu IP máy tính đổi, cập nhật biến EAS và build APK mới. Backend Laravel cũng phải đang chạy và điện thoại phải truy cập được máy tính qua mạng; để dùng ngoài mạng nội bộ, cần triển khai API ở địa chỉ HTTPS công khai.
+
+APK preview cho phép HTTP để kết nối máy Laravel trong mạng LAN. Chỉ dùng trên Wi-Fi tin cậy; bản production nên trỏ tới HTTPS. Các callback MoMo cần URL công khai mà MoMo truy cập được, nên không hoạt động qua địa chỉ LAN riêng như `192.168.x.x`.
 
 ## Kiểm tra
 

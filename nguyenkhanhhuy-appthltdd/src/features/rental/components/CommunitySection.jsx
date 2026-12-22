@@ -1,4 +1,4 @@
-// Community screen: Pass đồ marketplace with product images, group-buy, roommate, sublease, and Parcel Buddy.
+// Màn hình cộng đồng: thanh lý đồ, gom đơn, tìm người ở ghép và sang nhượng phòng.
 import * as ImagePicker from 'expo-image-picker';
 import {
   Camera,
@@ -8,12 +8,13 @@ import {
   Image as ImageIcon,
   ImagePlus,
   MessageSquare,
-  PackageCheck,
+  Pencil,
   Search,
   Send,
   ShoppingBag,
   Sparkles,
   Tag,
+  Trash2,
   UsersRound,
   X,
 } from 'lucide-react-native';
@@ -38,11 +39,10 @@ const passPlaceholderImage = require('../../../../assets/images/pass-placeholder
 
 const FILTER_OPTIONS = [
   { key: 'all', label: 'Tất cả' },
-  { key: 'market', label: 'Pass đồ' },
+  { key: 'market', label: 'Thanh lý đồ' },
   { key: 'group_buy', label: 'Gom đơn' },
   { key: 'roommate', label: 'Ở ghép' },
   { key: 'sublease', label: 'Sang nhượng' },
-  { key: 'parcels', label: 'Nhận hộ đồ' },
 ];
 
 export default function CommunitySection({
@@ -53,8 +53,6 @@ export default function CommunitySection({
   busy,
   composerOpen,
   setComposerOpen,
-  parcelComposerOpen,
-  setParcelComposerOpen,
   communityKind,
   setCommunityKind,
   communityTitle,
@@ -67,16 +65,13 @@ export default function CommunitySection({
   setCommunityCondition,
   communityImages,
   setCommunityImages,
-  parcelDescription,
-  setParcelDescription,
   onCreatePost,
+  onUpdatePost,
   onJoinPost,
   onClosePost,
   onCommentPost,
-  onCreateParcel,
-  onClaimParcel,
-  onCompleteParcel,
-  onCancelParcel,
+  onUpdateComment,
+  onDeleteComment,
   onError,
 }) {
   const [activeFilter, setActiveFilter] = useState('all');
@@ -84,6 +79,59 @@ export default function CommunitySection({
   const [lightbox, setLightbox] = useState({ visible: false, images: [], index: 0, title: '' });
   const [openComments, setOpenComments] = useState({});
   const [commentDrafts, setCommentDrafts] = useState({});
+  const [editingPostId, setEditingPostId] = useState(null);
+  const [editPostDraft, setEditPostDraft] = useState({ title: '', body: '', price: '', item_condition: 'good' });
+  const [editingCommentId, setEditingCommentId] = useState(null);
+  const [editCommentDraft, setEditCommentDraft] = useState('');
+
+  function startEditPost(post) {
+    setEditingPostId(post.id);
+    setEditPostDraft({
+      title: post.title || '',
+      body: post.body || '',
+      price: post.price !== null && post.price !== undefined ? String(post.price) : '',
+      item_condition: post.item_condition || 'good',
+    });
+  }
+
+  async function saveEditPost(post) {
+    if (!editPostDraft.title.trim() || !editPostDraft.body.trim()) {
+      onError?.('Vui lòng nhập đầy đủ tiêu đề và mô tả bài đăng.');
+      return;
+    }
+    const parsed = editPostDraft.price !== '' ? Number(editPostDraft.price) : null;
+    if (editPostDraft.price !== '' && (Number.isNaN(parsed) || parsed < 0)) {
+      onError?.('Giá tiền phải là số không âm.');
+      return;
+    }
+    const ok = await onUpdatePost?.(post, {
+      title: editPostDraft.title.trim(),
+      body: editPostDraft.body.trim(),
+      price: parsed,
+      item_condition: post.kind === 'market' ? editPostDraft.item_condition : null,
+    });
+    if (ok) {
+      setEditingPostId(null);
+    }
+  }
+
+  function startEditComment(comment) {
+    setEditingCommentId(comment.id);
+    setEditCommentDraft(comment.body || '');
+  }
+
+  async function saveEditComment(post, comment) {
+    const text = editCommentDraft.trim();
+    if (text.length < 2) {
+      onError?.('Bình luận phải có ít nhất 2 ký tự.');
+      return;
+    }
+    const ok = await onUpdateComment?.(post, comment, text);
+    if (ok) {
+      setEditingCommentId(null);
+      setEditCommentDraft('');
+    }
+  }
 
   function toggleComments(postId) {
     setOpenComments((prev) => ({ ...prev, [postId]: !prev[postId] }));
@@ -103,7 +151,6 @@ export default function CommunitySection({
   }
 
   const posts = useMemo(() => data?.community_posts ?? [], [data?.community_posts]);
-  const parcels = useMemo(() => data?.parcel_requests ?? [], [data?.parcel_requests]);
   const marketCount = useMemo(
     () => posts.filter((post) => post.kind === 'market' && post.status === 'active').length,
     [posts],
@@ -111,7 +158,6 @@ export default function CommunitySection({
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredPosts = useMemo(() => {
-    if (activeFilter === 'parcels') return [];
     return posts.filter((post) => {
       if (activeFilter !== 'all' && post.kind !== activeFilter) return false;
       if (!normalizedQuery) return true;
@@ -121,12 +167,6 @@ export default function CommunitySection({
       );
     });
   }, [posts, activeFilter, normalizedQuery]);
-
-  const filteredParcels = useMemo(() => {
-    if (activeFilter !== 'all' && activeFilter !== 'parcels') return [];
-    if (!normalizedQuery) return parcels;
-    return parcels.filter((parcel) => (parcel.description || '').toLowerCase().includes(normalizedQuery));
-  }, [parcels, activeFilter, normalizedQuery]);
 
   const isPassPost = communityKind === 'market';
   const isModerated = communityKind === 'roommate' || communityKind === 'sublease';
@@ -201,7 +241,6 @@ export default function CommunitySection({
 
   function openPassComposer() {
     setCommunityKind('market');
-    setParcelComposerOpen(false);
     setComposerOpen(true);
   }
 
@@ -229,30 +268,20 @@ export default function CommunitySection({
             </View>
             <View style={s.heroPill}>
               <ShoppingBag size={14} color={colors.white} />
-              <Text style={s.heroPillText}>{marketCount} món đang pass</Text>
+              <Text style={s.heroPillText}>{marketCount} món đang được rao bán</Text>
             </View>
           </View>
-          <Text style={s.heroTitle}>Pass đồ & kết nối cư dân cùng dãy</Text>
+          <Text style={s.heroTitle}>Thanh lý đồ & kết nối cư dân cùng dãy</Text>
           <Text style={s.heroText}>
-            Chia sẻ món đồ không còn dùng, gom đơn tiện lợi và nhờ hàng xóm nhận hộ. Không đăng số điện thoại hay thông tin thanh toán công khai.
+            Chia sẻ món đồ không còn dùng, gom đơn tiện lợi và kết nối cư dân cùng dãy. Không đăng số điện thoại hay thông tin thanh toán công khai.
           </Text>
           {communityLease ? (
             <View style={[s.grid, { marginTop: 4 }]}>
               <Action
-                label="Đăng pass đồ"
+                label="Đăng tin thanh lý đồ"
                 variant="amber"
                 icon={ShoppingBag}
                 onPress={openPassComposer}
-                style={{ flex: 1 }}
-              />
-              <Action
-                label="Nhờ nhận hộ"
-                variant="soft"
-                icon={PackageCheck}
-                onPress={() => {
-                  setComposerOpen(false);
-                  setParcelComposerOpen((open) => !open);
-                }}
                 style={{ flex: 1 }}
               />
             </View>
@@ -263,7 +292,7 @@ export default function CommunitySection({
       {!activeLeases.length ? (
         <View style={s.notice}>
           <Text style={s.heading}>Chưa có dãy trọ hoạt động</Text>
-          <Text style={s.muted}>Bạn cần hợp đồng đang hiệu lực để xem và đăng tin pass đồ trong cộng đồng.</Text>
+          <Text style={s.muted}>Bạn cần hợp đồng đang hiệu lực để xem và đăng tin thanh lý đồ trong cộng đồng.</Text>
         </View>
       ) : null}
 
@@ -293,7 +322,7 @@ export default function CommunitySection({
 
       {communityLease ? (
         <>
-          {/* Collapsible Post / Pass đồ Composer */}
+          {/* Biểu mẫu thu gọn để đăng tin cộng đồng hoặc thanh lý đồ */}
           <View style={[s.card, isPassPost && s.passCard]}>
             <Pressable
               accessibilityRole="button"
@@ -306,7 +335,7 @@ export default function CommunitySection({
                   {isPassPost ? <Tag size={19} color={colors.amber} /> : <Sparkles size={19} color={colors.primary} />}
                 </View>
                 <View>
-                  <Text style={s.heading}>{isPassPost ? 'Đăng tin Pass đồ' : 'Chia sẻ với dãy trọ'}</Text>
+                  <Text style={s.heading}>{isPassPost ? 'Đăng tin thanh lý đồ' : 'Chia sẻ với dãy trọ'}</Text>
                   <Text style={s.caption}>Thêm ảnh sản phẩm thực tế để cư dân dễ chọn mua</Text>
                 </View>
               </View>
@@ -423,7 +452,7 @@ export default function CommunitySection({
                   />
                 </View>
 
-                {/* Product Photo Picker */}
+                {/* Chọn ảnh món đồ */}
                 <View style={s.imagePickerBox}>
                   <View style={s.line}>
                     <View style={s.inlineHeading}>
@@ -508,7 +537,7 @@ export default function CommunitySection({
                       : isModerated
                         ? 'Gửi chủ trọ duyệt'
                         : isPassPost
-                          ? 'Đăng pass đồ ngay'
+                          ? 'Đăng tin thanh lý đồ ngay'
                           : 'Đăng tin'
                   }
                   variant={isPassPost ? 'amber' : 'primary'}
@@ -520,45 +549,7 @@ export default function CommunitySection({
             ) : null}
           </View>
 
-          {/* Collapsible Parcel Buddy Composer */}
-          {parcelComposerOpen ? (
-            <View style={[s.card, s.parcelCard]}>
-              <View style={s.line}>
-                <View style={s.inlineHeading}>
-                  <PackageCheck color={colors.teal} size={20} />
-                  <Text style={s.heading}>Nhờ cư dân nhận hộ đồ</Text>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Đóng biểu mẫu nhờ nhận hộ"
-                  onPress={() => setParcelComposerOpen(false)}
-                  hitSlop={10}
-                >
-                  <X size={20} color={colors.inkMuted} />
-                </Pressable>
-              </View>
-              <Text style={s.muted}>
-                Gửi lời nhờ hàng xóm cùng dãy. Không dùng cho hàng giá trị cao hoặc cần chia sẻ mã OTP.
-              </Text>
-              <TextInput
-                style={s.input}
-                accessibilityLabel="Mô tả gói hàng"
-                placeholder="Ví dụ: Gói hàng Shopee nhỏ, đã thanh toán, giao khoảng 15h"
-                placeholderTextColor={colors.inkMuted}
-                maxLength={240}
-                value={parcelDescription}
-                onChangeText={setParcelDescription}
-              />
-              <Action
-                label={busy ? 'Đang gửi...' : 'Gửi lời nhờ nhận hộ'}
-                icon={PackageCheck}
-                disabled={busy || !parcelDescription.trim()}
-                onPress={onCreateParcel}
-              />
-            </View>
-          ) : null}
-
-          {/* Search & Category Filter Pills */}
+          {/* Tìm kiếm và lọc theo danh mục */}
           <View style={{ gap: 10 }}>
             <View style={s.passwordRow}>
               <View style={{ paddingLeft: 12 }}>
@@ -566,8 +557,8 @@ export default function CommunitySection({
               </View>
               <TextInput
                 style={s.passwordInput}
-                accessibilityLabel="Tìm kiếm tin pass đồ và cộng đồng"
-                placeholder="Tìm món đồ pass, gom đơn, nhận hộ..."
+                accessibilityLabel="Tìm kiếm tin thanh lý đồ và tin cộng đồng"
+                placeholder="Tìm đồ thanh lý, gom đơn, ở ghép..."
                 placeholderTextColor={colors.inkMuted}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
@@ -587,12 +578,7 @@ export default function CommunitySection({
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chipRow}>
               {FILTER_OPTIONS.map((option) => {
                 const selected = activeFilter === option.key;
-                const count =
-                  option.key === 'market'
-                    ? marketCount
-                    : option.key === 'parcels'
-                      ? parcels.length
-                      : null;
+                const count = option.key === 'market' ? marketCount : null;
                 return (
                   <Pressable
                     key={option.key}
@@ -613,61 +599,11 @@ export default function CommunitySection({
             </ScrollView>
           </View>
 
-          {/* Parcel Buddy Cards */}
-          {filteredParcels.length ? (
-            <View style={{ gap: 10 }}>
-              <View style={s.sectionHeading}>
-                <Text style={s.sectionTitle}>Nhờ nhận hộ trong dãy</Text>
-                <Text style={s.caption}>{filteredParcels.length} yêu cầu</Text>
-              </View>
-              {filteredParcels.map((parcel) => {
-                const isMine = parcel.author_id === data.user_id;
-                const isClaimed = parcel.status === 'claimed';
-                const statusInfo =
-                  parcel.status === 'open'
-                    ? { label: 'Đang tìm người nhận', bg: colors.tealSoft, border: colors.tealBorder, color: colors.tealDark }
-                    : isClaimed
-                      ? { label: 'Đã có người nhận hộ', bg: colors.amberSoft, border: colors.amberBorder, color: colors.amberDark }
-                      : parcel.status === 'cancelled'
-                        ? { label: 'Đã hủy', bg: colors.surfaceMuted, border: colors.border, color: colors.inkMuted }
-                        : { label: 'Đã giao đồ', bg: colors.successSoft, border: '#86EFAC', color: colors.success };
-                return (
-                  <View key={`parcel-${parcel.id}`} style={[s.card, s.parcelCard]}>
-                    <View style={s.line}>
-                      <View style={[s.badge, { backgroundColor: statusInfo.bg, borderColor: statusInfo.border }]}>
-                        <Text style={[s.badgeText, { color: statusInfo.color }]}>{statusInfo.label}</Text>
-                      </View>
-                      <Text style={s.caption}>{date(parcel.created_at)}</Text>
-                    </View>
-                    <View style={s.inlineHeading}>
-                      <PackageCheck color={colors.teal} size={20} />
-                      <Text style={[s.heading, { flex: 1 }]}>{parcel.description}</Text>
-                    </View>
-                    <Text style={s.muted}>
-                      {isMine ? 'Lời nhờ của bạn' : 'Cư dân cùng dãy'}
-                      {parcel.helper_id !== null && parcel.helper_id !== undefined ? ' · Đã có cư dân nhận hỗ trợ' : ''}
-                    </Text>
-                    {parcel.status === 'open' && !isMine ? (
-                      <Action label="Mình nhận hộ" size="sm" icon={PackageCheck} disabled={busy} onPress={() => onClaimParcel(parcel)} />
-                    ) : null}
-                    {parcel.status === 'open' && isMine ? (
-                      <Action label="Hủy lời nhờ" variant="outline" size="sm" icon={X} disabled={busy} onPress={() => onCancelParcel?.(parcel)} />
-                    ) : null}
-                    {isClaimed && (isMine || parcel.helper_id === data.user_id) ? (
-                      <Action label="Xác nhận đã giao đồ" variant="soft" size="sm" icon={CheckCircle2} disabled={busy} onPress={() => onCompleteParcel(parcel)} />
-                    ) : null}
-                  </View>
-                );
-              })}
-            </View>
-          ) : null}
-
-          {/* Pass đồ & Community Posts Feed */}
-          {activeFilter !== 'parcels' ? (
+          {/* Danh sách tin thanh lý đồ và tin cộng đồng */}
             <View style={{ gap: 12 }}>
               <View style={s.sectionHeading}>
                 <Text style={s.sectionTitle}>
-                  {activeFilter === 'market' ? 'Góc Pass đồ dãy trọ' : 'Bài viết trong dãy'}
+                  {activeFilter === 'market' ? 'Góc thanh lý đồ dãy trọ' : 'Bài viết trong dãy'}
                 </Text>
                 <Text style={s.caption}>{filteredPosts.length} bài viết</Text>
               </View>
@@ -709,7 +645,7 @@ export default function CommunitySection({
                         post.status === 'closed' && { opacity: 0.78 },
                       ]}
                     >
-                      {/* Header badges */}
+                      {/* Huy hiệu đầu tin */}
                       <View style={s.line}>
                         <View style={s.inlineHeading}>
                           <View style={[s.badge, { backgroundColor: kindMeta.bg, borderColor: kindMeta.border }]}>
@@ -728,7 +664,7 @@ export default function CommunitySection({
                         </View>
                       </View>
 
-                      {/* Product Images Gallery */}
+                      {/* Bộ sưu tập ảnh món đồ */}
                       {postImages.length === 1 ? (
                         <Pressable
                           accessibilityRole="button"
@@ -769,19 +705,77 @@ export default function CommunitySection({
                         </View>
                       ) : null}
 
-                      {/* Title & Price */}
-                      <View style={{ gap: 6 }}>
-                        <Text style={[s.heading, { fontSize: 16.5 }]}>{post.title}</Text>
-                        {post.price !== null && post.price !== undefined ? (
-                          <View style={[s.priceTag, Number(post.price) === 0 && s.priceTagFree]}>
-                            <Tag size={14} color={Number(post.price) === 0 ? colors.success : colors.amberDark} />
-                            <Text style={Number(post.price) === 0 ? s.priceTextFree : s.priceText}>
-                              {Number(post.price) === 0 ? 'Tặng miễn phí' : money(post.price)}
-                            </Text>
+                      {/* Tiêu đề và giá (hoặc form chỉnh sửa inline) */}
+                      {editingPostId === post.id ? (
+                        <View style={[s.cardMuted, { gap: 8 }]}>
+                          <Text style={s.fieldLabel}>Chỉnh sửa bài đăng</Text>
+                          <TextInput
+                            style={s.input}
+                            accessibilityLabel="Sửa tiêu đề bài đăng"
+                            value={editPostDraft.title}
+                            onChangeText={(value) => setEditPostDraft((prev) => ({ ...prev, title: value }))}
+                            maxLength={150}
+                            placeholder="Tiêu đề"
+                            placeholderTextColor={colors.inkMuted}
+                          />
+                          {isMarket ? (
+                            <>
+                              <TextInput
+                                style={s.input}
+                                accessibilityLabel="Sửa giá bán"
+                                value={editPostDraft.price}
+                                onChangeText={(value) => setEditPostDraft((prev) => ({ ...prev, price: value.replace(/\D/g, '') }))}
+                                keyboardType="number-pad"
+                                placeholder="Giá (0 = tặng miễn phí)"
+                                placeholderTextColor={colors.inkMuted}
+                              />
+                              <View style={s.grid}>
+                                {itemConditions.map((cond) => {
+                                  const active = editPostDraft.item_condition === cond.key;
+                                  return (
+                                    <Pressable
+                                      key={cond.key}
+                                      accessibilityRole="button"
+                                      accessibilityState={{ selected: active }}
+                                      onPress={() => setEditPostDraft((prev) => ({ ...prev, item_condition: cond.key }))}
+                                      style={[s.chip, active && s.chipAmberActive]}
+                                    >
+                                      <Text style={[s.chipText, active && s.chipTextActive]}>{cond.label}</Text>
+                                    </Pressable>
+                                  );
+                                })}
+                              </View>
+                            </>
+                          ) : null}
+                          <TextInput
+                            style={[s.input, s.multiline]}
+                            accessibilityLabel="Sửa nội dung bài đăng"
+                            value={editPostDraft.body}
+                            onChangeText={(value) => setEditPostDraft((prev) => ({ ...prev, body: value }))}
+                            multiline
+                            maxLength={3000}
+                            placeholder="Mô tả chi tiết"
+                            placeholderTextColor={colors.inkMuted}
+                          />
+                          <View style={s.grid}>
+                            <Action label={busy ? 'Đang lưu...' : 'Lưu thay đổi'} size="sm" disabled={busy} onPress={() => saveEditPost(post)} style={{ flex: 1 }} />
+                            <Action label="Hủy" variant="outline" size="sm" disabled={busy} onPress={() => setEditingPostId(null)} style={{ flex: 1 }} />
                           </View>
-                        ) : null}
-                        <Text style={s.bodyText}>{post.body}</Text>
-                      </View>
+                        </View>
+                      ) : (
+                        <View style={{ gap: 6 }}>
+                          <Text style={[s.heading, { fontSize: 16.5 }]}>{post.title}</Text>
+                          {post.price !== null && post.price !== undefined ? (
+                            <View style={[s.priceTag, Number(post.price) === 0 && s.priceTagFree]}>
+                              <Tag size={14} color={Number(post.price) === 0 ? colors.success : colors.amberDark} />
+                              <Text style={Number(post.price) === 0 ? s.priceTextFree : s.priceText}>
+                                {Number(post.price) === 0 ? 'Tặng miễn phí' : money(post.price)}
+                              </Text>
+                            </View>
+                          ) : null}
+                          <Text style={s.bodyText}>{post.body}</Text>
+                        </View>
+                      )}
 
                       {['roommate', 'sublease'].includes(post.kind) ? (
                         <Text style={s.rentDetails}>
@@ -797,7 +791,7 @@ export default function CommunitySection({
 
                       <View style={s.divider} />
 
-                      {/* Meta & Actions */}
+                      {/* Thông tin bổ sung và thao tác */}
                       <View style={s.line}>
                         <Text style={s.caption}>
                           {isMine ? 'Tin của bạn' : `${post.room_code ? `Phòng ${post.room_code} · ` : ''}Cư dân cùng dãy`} · {date(post.created_at)}
@@ -828,17 +822,31 @@ export default function CommunitySection({
                         </View>
                       ) : null}
 
-                      {(post.status === 'active' || post.status === 'pending') && isMine ? (
-                        <Action
-                          label={isMarket ? 'Đánh dấu đã pass' : 'Đóng tin'}
-                          variant="outline"
-                          size="sm"
-                          disabled={busy}
-                          onPress={() => onClosePost(post)}
-                        />
+                      {['active', 'pending', 'rejected'].includes(post.status) && isMine && editingPostId !== post.id ? (
+                        <View style={s.grid}>
+                          <Action
+                            label="Chỉnh sửa"
+                            variant="soft"
+                            size="sm"
+                            icon={Pencil}
+                            disabled={busy}
+                            onPress={() => startEditPost(post)}
+                            style={{ flex: 1 }}
+                          />
+                          {post.status === 'active' || post.status === 'pending' ? (
+                            <Action
+                              label={isMarket ? 'Đánh dấu đã pass' : 'Đóng tin'}
+                              variant="outline"
+                              size="sm"
+                              disabled={busy}
+                              onPress={() => onClosePost(post)}
+                              style={{ flex: 1 }}
+                            />
+                          ) : null}
+                        </View>
                       ) : null}
 
-                      {/* Collapsible Direct Comments Thread */}
+                              {/* Luồng bình luận thu gọn */}
                       {post.status === 'active' || (post.comments ?? []).length > 0 ? (
                         <View style={{ gap: 8, marginTop: 2 }}>
                           <Pressable
@@ -867,7 +875,7 @@ export default function CommunitySection({
                                     <View
                                       key={`cmt-${comment.id}`}
                                       style={{
-                                        gap: 2,
+                                        gap: 4,
                                         paddingBottom: 6,
                                         borderBottomWidth: 1,
                                         borderBottomColor: colors.border,
@@ -877,9 +885,41 @@ export default function CommunitySection({
                                         <Text style={s.fieldLabel}>
                                           {isMyComment ? 'Bạn' : comment.author_name || 'Cư dân'}
                                         </Text>
-                                        <Text style={s.caption}>{date(comment.created_at)}</Text>
+                                        <Text style={s.caption}>
+                                          {date(comment.created_at)}{comment.edited ? ' · đã sửa' : ''}
+                                        </Text>
                                       </View>
-                                      <Text style={s.bodyText}>{comment.body}</Text>
+                                      {editingCommentId === comment.id ? (
+                                        <View style={{ gap: 6 }}>
+                                          <TextInput
+                                            style={[s.input, { minHeight: 38, paddingVertical: 6 }]}
+                                            accessibilityLabel="Sửa bình luận"
+                                            value={editCommentDraft}
+                                            onChangeText={setEditCommentDraft}
+                                            maxLength={500}
+                                          />
+                                          <View style={{ flexDirection: 'row', gap: 8 }}>
+                                            <Action label="Lưu" size="sm" disabled={busy || editCommentDraft.trim().length < 2} onPress={() => saveEditComment(post, comment)} />
+                                            <Action label="Hủy" variant="outline" size="sm" disabled={busy} onPress={() => setEditingCommentId(null)} />
+                                          </View>
+                                        </View>
+                                      ) : (
+                                        <>
+                                          <Text style={s.bodyText}>{comment.body}</Text>
+                                          {isMyComment ? (
+                                            <View style={{ flexDirection: 'row', gap: 12, marginTop: 2 }}>
+                                              <Pressable accessibilityRole="button" onPress={() => startEditComment(comment)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2 }}>
+                                                <Pencil size={12} color={colors.primary} />
+                                                <Text style={[s.caption, { color: colors.primary, fontWeight: '700' }]}>Sửa</Text>
+                                              </Pressable>
+                                              <Pressable accessibilityRole="button" disabled={busy} onPress={() => onDeleteComment?.(post, comment)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2 }}>
+                                                <Trash2 size={12} color={colors.danger} />
+                                                <Text style={[s.caption, { color: colors.danger, fontWeight: '700' }]}>Thu hồi</Text>
+                                              </Pressable>
+                                            </View>
+                                          ) : null}
+                                        </>
+                                      )}
                                     </View>
                                   );
                                 })
@@ -932,13 +972,12 @@ export default function CommunitySection({
                   <Text style={[s.muted, { textAlign: 'center' }]}>
                     {activeFilter === 'market'
                       ? 'Hãy là người đầu tiên đăng pass món đồ không dùng tới trong dãy trọ nhé!'
-                      : 'Các tin pass đồ, gom đơn và chia sẻ trong dãy sẽ hiển thị tại đây.'}
+                      : 'Các tin thanh lý đồ, gom đơn và chia sẻ trong dãy sẽ hiển thị tại đây.'}
                   </Text>
-                  <Action label="Đăng pass đồ ngay" variant="amber" size="sm" icon={ShoppingBag} onPress={openPassComposer} />
+                  <Action label="Đăng tin thanh lý đồ ngay" variant="amber" size="sm" icon={ShoppingBag} onPress={openPassComposer} />
                 </View>
               )}
             </View>
-          ) : null}
         </>
       ) : null}
 

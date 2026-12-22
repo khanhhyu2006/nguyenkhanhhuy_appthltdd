@@ -1,4 +1,4 @@
-{-- Cập nhật yêu cầu sửa chữa: biểu mẫu riêng theo nghiệp vụ. --}
+{{-- Cập nhật yêu cầu sửa chữa: biểu mẫu riêng theo nghiệp vụ. --}}
 @extends('admin.shell')
 @section('title', $title)
 @section('content')

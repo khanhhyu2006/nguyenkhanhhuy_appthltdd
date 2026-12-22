@@ -5,6 +5,8 @@ import { httpRequest } from '../http-client';
 const endpoint = (path) => `/api/v1/tenant/${path}`;
 const get = (path, token, query) => httpRequest('GET', endpoint(path), { token, query });
 const post = (path, token, body = {}) => httpRequest('POST', endpoint(path), { token, body });
+const put = (path, token, body = {}) => httpRequest('PUT', endpoint(path), { token, body });
+const del = (path, token, body = {}) => httpRequest('DELETE', endpoint(path), { token, body });
 
 const WEB_SUPPORTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_SINGLE_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -154,11 +156,54 @@ async function buildRepairBody(payload) {
   return formData;
 }
 
+async function appendSinglePreparedImage(formData, fieldName, asset, fallbackName) {
+  if (!asset?.uri) return;
+  const mimeType = asset.mimeType || 'image/jpeg';
+  const ext = mimeType.includes('png') ? 'png' : mimeType.includes('webp') ? 'webp' : 'jpg';
+  const filename = asset.fileName || `${fallbackName}.${ext}`;
+
+  if (Platform.OS === 'web') {
+    const sourceBlob = asset.file || (await (await fetch(asset.uri)).blob());
+    const prepared = await compressWebImage(sourceBlob, filename);
+    if (prepared.blob.size > MAX_SINGLE_UPLOAD_BYTES) {
+      throw new Error('Ảnh CCCD vượt quá 5MB sau khi nén. Vui lòng chọn ảnh nhẹ hơn.');
+    }
+    formData.append(fieldName, prepared.blob, prepared.filename);
+  } else {
+    formData.append(fieldName, {
+      uri: asset.uri,
+      name: filename,
+      type: mimeType,
+    });
+  }
+}
+
+async function buildResidenceProfileBody(payload) {
+  const { cccd_front_image: frontImage, cccd_back_image: backImage, ...fields } = payload;
+  if (!frontImage?.uri && !backImage?.uri) {
+    return fields;
+  }
+
+  const formData = new FormData();
+  Object.entries(fields).forEach(([key, value]) => {
+    if (value !== null && value !== undefined && value !== '') {
+      formData.append(key, String(value));
+    }
+  });
+  await appendSinglePreparedImage(formData, 'cccd_front_image', frontImage, 'cccd-front');
+  await appendSinglePreparedImage(formData, 'cccd_back_image', backImage, 'cccd-back');
+  return formData;
+}
+
 export const tenantApi = {
   auth: {
     login: (credentials) => post('login', undefined, credentials),
     logout: (token) => post('logout', token),
     changePassword: (token, payload) => post('password', token, payload),
+  },
+  pushTokens: {
+    register: (token, payload) => post('push-tokens', token, payload),
+    unregister: (token, pushToken) => del('push-tokens', token, { token: pushToken }),
   },
   overview: {
     get: (token, page = 1) => get('overview', token, { page: String(page) }),
@@ -177,19 +222,22 @@ export const tenantApi = {
   leaseRequests: {
     create: (token, payload) => post('lease-requests', token, payload),
   },
-  parcels: {
-    create: (token, payload) => post('parcels', token, payload),
-    claim: (token, id) => post(`parcels/${id}/claim`, token),
-    complete: (token, id) => post(`parcels/${id}/complete`, token),
-    cancel: (token, id) => post(`parcels/${id}/cancel`, token),
+  residenceProfiles: {
+    submit: async (token, payload) => {
+      const body = await buildResidenceProfileBody(payload);
+      return httpRequest('POST', endpoint('residence-profiles'), { token, body });
+    },
   },
   community: {
     createPost: async (token, payload) => {
       const body = await buildCommunityPostBody(payload);
       return httpRequest('POST', endpoint('community-posts'), { token, body });
     },
+    updatePost: (token, id, payload) => put(`community-posts/${id}`, token, payload),
     joinPost: (token, id) => post(`community-posts/${id}/join`, token),
     closePost: (token, id) => post(`community-posts/${id}/close`, token),
     commentPost: (token, id, body) => post(`community-posts/${id}/comments`, token, { body }),
+    updateComment: (token, postId, commentId, body) => put(`community-posts/${postId}/comments/${commentId}`, token, { body }),
+    deleteComment: (token, postId, commentId) => del(`community-posts/${postId}/comments/${commentId}`, token),
   },
 };

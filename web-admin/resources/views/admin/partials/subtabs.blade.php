@@ -19,7 +19,7 @@
         ],
         'community' => [
             ['label' => 'Thông báo dãy trọ', 'href' => route('rentals.announcements.index'), 'active' => request()->routeIs('rentals.announcements.*'), 'count' => 0],
-            ['label' => 'Tin Pass đồ & Cộng đồng', 'href' => route('rentals.section', ['section' => 'community']), 'active' => request()->route('section') === 'community', 'count' => (int) ($counts['pending_community'] ?? 0)],
+            ['label' => 'Tin thanh lý đồ & Cộng đồng', 'href' => route('rentals.section', ['section' => 'community']), 'active' => request()->route('section') === 'community', 'count' => (int) ($counts['pending_community'] ?? 0)],
             ['label' => 'Nhờ nhận hàng', 'href' => route('rentals.section', ['section' => 'parcels']), 'active' => request()->route('section') === 'parcels', 'count' => 0],
         ],
     ];

@@ -1,4 +1,4 @@
-// Shared visual tokens and layout styles for the tenant portal.
+// Màu sắc và kiểu bố cục dùng chung cho cổng người thuê.
 import { StyleSheet } from 'react-native';
 import { colors, radius, shadow, spacing } from './theme';
 
@@ -94,7 +94,7 @@ const s = StyleSheet.create({
     lineHeight: 20,
   },
 
-  // Heroes
+  // Khu vực giới thiệu đầu trang
   hero: {
     backgroundColor: colors.primary,
     padding: 20,
@@ -230,7 +230,7 @@ const s = StyleSheet.create({
     ...shadow.floating,
   },
 
-  // Cards & Surfaces
+  // Thẻ và nền bề mặt
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -277,11 +277,7 @@ const s = StyleSheet.create({
     borderRadius: radius.md,
   },
 
-  // Accent borders
-  parcelCard: {
-    borderLeftWidth: 4,
-    borderLeftColor: colors.teal,
-  },
+  // Viền nhấn
   passCard: {
     borderTopWidth: 3,
     borderTopColor: colors.amber,
@@ -290,7 +286,7 @@ const s = StyleSheet.create({
     borderRadius: radius.lg,
   },
 
-  // Section & Headings
+  // Mục nội dung và tiêu đề
   sectionHeading: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -342,7 +338,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.border,
   },
 
-  // Quick Action Tiles & Grids
+  // Ô thao tác nhanh và bố cục lưới
   quickGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -379,7 +375,7 @@ const s = StyleSheet.create({
     gap: 6,
   },
 
-  // Chips & Badges
+  // Nhãn lọc và huy hiệu
   chipRow: {
     flexDirection: 'row',
     gap: 8,
@@ -471,7 +467,7 @@ const s = StyleSheet.create({
     lineHeight: 19,
   },
 
-  // Forms & Inputs
+  // Biểu mẫu và ô nhập liệu
   fieldGroup: {
     gap: 6,
   },
@@ -518,7 +514,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  // Product Image Uploader & Gallery
+  // Tải ảnh và bộ sưu tập ảnh món đồ
   imagePickerBox: {
     borderWidth: 1.5,
     borderStyle: 'dashed',
@@ -615,7 +611,7 @@ const s = StyleSheet.create({
     fontWeight: '700',
   },
 
-  // Buttons
+  // Nút bấm
   button: {
     minHeight: 44,
     paddingHorizontal: 16,
@@ -680,7 +676,7 @@ const s = StyleSheet.create({
     lineHeight: 19,
   },
 
-  // Bottom Navigation
+  // Thanh điều hướng phía dưới
   navWrapper: {
     backgroundColor: colors.surface,
     borderTopWidth: 1,
@@ -718,7 +714,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.primarySoft,
   },
 
-  // Empty State
+  // Trạng thái chưa có dữ liệu
   emptyBox: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -738,7 +734,7 @@ const s = StyleSheet.create({
     marginBottom: 4,
   },
 
-  // Avatar
+  // Ảnh đại diện
   avatar: {
     width: 52,
     height: 52,
@@ -753,7 +749,7 @@ const s = StyleSheet.create({
     fontWeight: '800',
   },
 
-  // Lightbox Modal
+  // Hộp xem ảnh phóng to
   lightboxBackdrop: {
     flex: 1,
     backgroundColor: colors.scrim,

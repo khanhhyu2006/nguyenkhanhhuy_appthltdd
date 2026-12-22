@@ -1,4 +1,4 @@
-{-- Xác nhận xóa hợp đồng thuê. --}
+{{-- Xác nhận xóa hợp đồng thuê. --}}
 @extends('admin.shell')
 @section('title', $title)
 @section('content')

@@ -1,9 +1,10 @@
-// Profile screen: resident card, active leases, room handbook with Wi-Fi copy & quick call, room inventory, CCCD/residence status, and sign out.
+// Màn hình cá nhân: hồ sơ cư dân, hợp đồng, sổ tay phòng, tài sản, CCCD, tạm trú và đăng xuất.
 import * as Clipboard from 'expo-clipboard';
 import {
   BadgeCheck,
+  BellRing,
   BookOpen,
-  CalendarDays,
+  Camera,
   Check,
   ChevronDown,
   ChevronUp,
@@ -11,20 +12,25 @@ import {
   Eye,
   EyeOff,
   FileText,
+  ImagePlus,
   KeyRound,
   LogOut,
   Package,
   Phone,
   ShieldAlert,
   Wifi,
+  X,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, Pressable, Text, TextInput, View } from 'react-native';
+import { Image, Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { resolveAssetUrl } from '../../../api/http-client';
+import { captureCameraImage, pickLibraryImages } from '../image-picker';
 import s from '../styles';
 import { colors } from '../theme';
 import { assetConditionLabels, residenceStatusLabels } from '../config';
-import { date, money } from '../utils';
+import { date, formatDateInput, formatIsoToDisplayDate, money, parseDisplayDateToIso } from '../utils';
 import Action from './Action';
+import ImageLightbox from './ImageLightbox';
 
 function getInitials(name) {
   const parts = String(name || 'NT').trim().split(/\s+/).filter(Boolean);
@@ -32,19 +38,296 @@ function getInitials(name) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+export function ResidenceRegistrationForm({ lease, profile, tenantName, busy, onSubmit }) {
+  const [fullName, setFullName] = useState(profile?.full_name || tenantName || '');
+  const [birthDate, setBirthDate] = useState(() => formatIsoToDisplayDate(profile?.date_of_birth));
+  const [gender, setGender] = useState(profile?.gender || '');
+  const [phone, setPhone] = useState(profile?.phone || '');
+  const [permanentAddress, setPermanentAddress] = useState(profile?.permanent_address || '');
+  const [cccdNumber, setCccdNumber] = useState(profile?.cccd_number || '');
+  const [cccdIssueDate, setCccdIssueDate] = useState(() => formatIsoToDisplayDate(profile?.cccd_issued_on));
+  const [cccdIssuePlace, setCccdIssuePlace] = useState(profile?.cccd_issued_place || '');
+  const [residenceExpiry, setResidenceExpiry] = useState(() => formatIsoToDisplayDate(profile?.residence_expires_on));
+  const [cccdFront, setCccdFront] = useState(null);
+  const [cccdBack, setCccdBack] = useState(null);
+  const [lightbox, setLightbox] = useState({ visible: false, images: [], index: 0, title: '' });
+  const [error, setError] = useState('');
+
+  async function pickCccdPhoto(side, useCamera = false) {
+    setError('');
+    if (useCamera) {
+      const photo = await captureCameraImage({ remainingSlots: 1, maxCount: 1, onError: setError });
+      if (photo) {
+        if (side === 'front') setCccdFront(photo);
+        else setCccdBack(photo);
+      }
+      return;
+    }
+    const items = await pickLibraryImages({ remainingSlots: 1, maxCount: 1, onError: setError });
+    if (items.length) {
+      if (side === 'front') setCccdFront(items[0]);
+      else setCccdBack(items[0]);
+    }
+  }
+
+  async function submit() {
+    setError('');
+    if (!lease) {
+      setError('Không tìm thấy hợp đồng đang hiệu lực để đăng ký tạm trú.');
+      return;
+    }
+    if (!fullName.trim() || !birthDate.trim() || !gender || !phone.trim() || !permanentAddress.trim()
+      || !cccdNumber.trim() || !cccdIssueDate.trim() || !cccdIssuePlace.trim()) {
+      setError('Vui lòng điền đầy đủ thông tin có dấu *.');
+      return;
+    }
+    const birthIso = parseDisplayDateToIso(birthDate);
+    if (!birthIso) {
+      setError('Ngày sinh chưa đúng định dạng DD/MM/YYYY (ví dụ: 22/05/1998).');
+      return;
+    }
+    const issueIso = parseDisplayDateToIso(cccdIssueDate);
+    if (!issueIso) {
+      setError('Ngày cấp CCCD chưa đúng định dạng DD/MM/YYYY (ví dụ: 22/05/2020).');
+      return;
+    }
+    let expiryIso = null;
+    if (residenceExpiry.trim()) {
+      expiryIso = parseDisplayDateToIso(residenceExpiry);
+      if (!expiryIso) {
+        setError('Ngày dự kiến hết tạm trú chưa đúng định dạng DD/MM/YYYY (ví dụ: 31/12/2027).');
+        return;
+      }
+    }
+    const ok = await onSubmit?.({
+      lease_id: lease.id,
+      full_name: fullName.trim(),
+      date_of_birth: birthIso,
+      gender,
+      phone: phone.trim(),
+      permanent_address: permanentAddress.trim(),
+      cccd_number: cccdNumber.trim(),
+      cccd_issued_on: issueIso,
+      cccd_issued_place: cccdIssuePlace.trim(),
+      residence_expires_on: expiryIso,
+      cccd_front_image: cccdFront,
+      cccd_back_image: cccdBack,
+    });
+    if (ok) {
+      setCccdFront(null);
+      setCccdBack(null);
+    } else {
+      setError('Chưa gửi được hồ sơ. Hãy kiểm tra ngày tháng hoặc ảnh CCCD rồi thử lại.');
+    }
+  }
+
+  return (
+    <View style={[s.card, { borderTopWidth: 3, borderTopColor: colors.emerald }]}>
+      <View style={s.inlineHeading}>
+        <BadgeCheck size={19} color={colors.emerald} />
+        <Text style={s.heading}>Tự khai thông tin đăng ký tạm trú</Text>
+      </View>
+      <Text style={s.muted}>
+        Điền thông tin của bạn để gửi chủ trọ kiểm tra và thực hiện khai báo. Hồ sơ sẽ ở trạng thái chờ xử lý đến khi chủ trọ cập nhật.
+      </Text>
+      <Text style={s.caption}>Phòng {lease.building} · {lease.code}</Text>
+      {profile ? (
+        <View style={s.notice}>
+          <Text style={s.fieldLabel}>Trạng thái: {residenceStatusLabels[profile.residence_status] ?? profile.residence_status}</Text>
+          <Text style={s.caption}>Bạn có thể cập nhật thông tin và gửi lại nếu cần chỉnh sửa.</Text>
+        </View>
+      ) : null}
+      {lease ? (
+        <>
+          <View style={s.fieldGroup}>
+            <Text style={s.fieldLabel}>Họ và tên theo CCCD *</Text>
+            <TextInput style={s.input} value={fullName} onChangeText={setFullName} maxLength={120} accessibilityLabel="Họ và tên theo CCCD" />
+          </View>
+          <View style={s.grid}>
+            <View style={[s.fieldGroup, { flex: 1 }]}>
+              <Text style={s.fieldLabel}>Ngày sinh (DD/MM/YYYY) *</Text>
+              <TextInput
+                style={s.input}
+                value={birthDate}
+                onChangeText={(value) => setBirthDate(formatDateInput(value))}
+                placeholder="22/05/1998"
+                placeholderTextColor={colors.inkMuted}
+                keyboardType="number-pad"
+                maxLength={10}
+                accessibilityLabel="Ngày sinh"
+              />
+            </View>
+            <View style={[s.fieldGroup, { flex: 1 }]}>
+              <Text style={s.fieldLabel}>Giới tính *</Text>
+              <View style={s.grid}>
+                {[
+                  ['male', 'Nam'],
+                  ['female', 'Nữ'],
+                  ['other', 'Khác'],
+                ].map(([key, label]) => (
+                  <Pressable
+                    key={key}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: gender === key }}
+                    onPress={() => setGender(key)}
+                    style={[s.chip, gender === key && s.chipActive]}
+                  >
+                    <Text style={[s.chipText, gender === key && s.chipTextActive]}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          </View>
+          <View style={s.fieldGroup}>
+            <Text style={s.fieldLabel}>Số điện thoại *</Text>
+            <TextInput style={s.input} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={30} accessibilityLabel="Số điện thoại" />
+          </View>
+          <View style={s.fieldGroup}>
+            <Text style={s.fieldLabel}>Địa chỉ thường trú *</Text>
+            <TextInput
+              style={[s.input, s.multiline]}
+              value={permanentAddress}
+              onChangeText={setPermanentAddress}
+              placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố"
+              multiline
+              maxLength={500}
+              accessibilityLabel="Địa chỉ thường trú"
+            />
+          </View>
+          <View style={s.fieldGroup}>
+            <Text style={s.fieldLabel}>Số CCCD *</Text>
+            <TextInput style={s.input} value={cccdNumber} onChangeText={setCccdNumber} keyboardType="number-pad" maxLength={30} accessibilityLabel="Số CCCD" />
+          </View>
+          <View style={s.grid}>
+            <View style={[s.fieldGroup, { flex: 1 }]}>
+              <Text style={s.fieldLabel}>Ngày cấp (DD/MM/YYYY) *</Text>
+              <TextInput
+                style={s.input}
+                value={cccdIssueDate}
+                onChangeText={(value) => setCccdIssueDate(formatDateInput(value))}
+                placeholder="22/05/2020"
+                placeholderTextColor={colors.inkMuted}
+                keyboardType="number-pad"
+                maxLength={10}
+                accessibilityLabel="Ngày cấp CCCD"
+              />
+            </View>
+            <View style={[s.fieldGroup, { flex: 1 }]}>
+              <Text style={s.fieldLabel}>Nơi cấp *</Text>
+              <TextInput style={s.input} value={cccdIssuePlace} onChangeText={setCccdIssuePlace} maxLength={150} accessibilityLabel="Nơi cấp CCCD" />
+            </View>
+          </View>
+          <View style={s.fieldGroup}>
+            <Text style={s.fieldLabel}>Ngày dự kiến hết tạm trú (DD/MM/YYYY, không bắt buộc)</Text>
+            <TextInput
+              style={s.input}
+              value={residenceExpiry}
+              onChangeText={(value) => setResidenceExpiry(formatDateInput(value))}
+              placeholder="31/12/2027"
+              placeholderTextColor={colors.inkMuted}
+              keyboardType="number-pad"
+              maxLength={10}
+              accessibilityLabel="Ngày dự kiến hết tạm trú"
+            />
+          </View>
+
+          <View style={[s.cardMuted, { gap: 10 }]}>
+            <View style={s.inlineHeading}>
+              <ImagePlus size={17} color={colors.emerald} />
+              <Text style={s.fieldLabel}>Ảnh CCCD đối chiếu (mặt trước &amp; mặt sau)</Text>
+            </View>
+            <Text style={s.caption}>
+              Ảnh được lưu riêng tư để chủ trọ đối chiếu khi khai báo tạm trú. Hỗ trợ JPG, PNG hoặc WEBP (tối đa 5MB/ảnh).
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              {[
+                { key: 'front', label: 'Mặt trước', picked: cccdFront, savedUrl: profile?.cccd_front_url, clear: () => setCccdFront(null) },
+                { key: 'back', label: 'Mặt sau', picked: cccdBack, savedUrl: profile?.cccd_back_url, clear: () => setCccdBack(null) },
+              ].map((side) => {
+                const previewUri = side.picked?.uri || (side.savedUrl ? resolveAssetUrl(side.savedUrl) : '');
+                return (
+                  <View key={side.key} style={{ flex: 1, minWidth: 140, gap: 6, padding: 10, borderRadius: 12, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border }}>
+                    <Text style={s.fieldLabel}>{side.label}</Text>
+                    {previewUri ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Xem lớn ảnh CCCD ${side.label}`}
+                        onPress={() => setLightbox({ visible: true, images: [{ url: previewUri }], index: 0, title: `CCCD · ${side.label}` })}
+                        style={{ position: 'relative', borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}
+                      >
+                        <Image source={{ uri: previewUri }} resizeMode="cover" style={{ width: '100%', height: 104 }} />
+                        {side.picked ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Bỏ ảnh ${side.label} đã chọn`}
+                            onPress={side.clear}
+                            style={{ position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(15,23,42,0.72)', alignItems: 'center', justifyContent: 'center' }}
+                          >
+                            <X size={14} color={colors.white} />
+                          </Pressable>
+                        ) : null}
+                      </Pressable>
+                    ) : (
+                      <View style={{ height: 84, borderRadius: 8, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border, alignItems: 'center', justifyContent: 'center', padding: 8 }}>
+                        <Text style={[s.caption, { textAlign: 'center' }]}>Chưa có ảnh {side.label.toLowerCase()}</Text>
+                      </View>
+                    )}
+                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => pickCccdPhoto(side.key, false)}
+                        style={[s.chip, { flex: 1, justifyContent: 'center', minHeight: 34, paddingHorizontal: 8 }]}
+                      >
+                        <ImagePlus size={14} color={colors.primary} />
+                        <Text style={[s.caption, { color: colors.primary, fontWeight: '700' }]}>Chọn ảnh</Text>
+                      </Pressable>
+                      {Platform.OS !== 'web' ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => pickCccdPhoto(side.key, true)}
+                          style={[s.chip, { justifyContent: 'center', minHeight: 34, paddingHorizontal: 10 }]}
+                        >
+                          <Camera size={14} color={colors.primary} />
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+
+          {error ? <Text style={s.error}>{error}</Text> : null}
+          <Action
+            label={busy ? 'Đang gửi hồ sơ...' : profile ? 'Cập nhật & gửi lại hồ sơ' : 'Gửi thông tin đăng ký tạm trú'}
+            icon={BadgeCheck}
+            disabled={busy}
+            onPress={submit}
+          />
+        </>
+      ) : (
+        <Text style={s.muted}>Bạn cần có hợp đồng đang hiệu lực để gửi thông tin đăng ký tạm trú.</Text>
+      )}
+      <ImageLightbox
+        visible={lightbox.visible}
+        images={lightbox.images}
+        index={lightbox.index}
+        title={lightbox.title}
+        onChangeIndex={(next) => setLightbox((prev) => ({ ...prev, index: next }))}
+        onClose={() => setLightbox((prev) => ({ ...prev, visible: false }))}
+      />
+    </View>
+  );
+}
+
 export default function ProfileSection({
   data,
   email,
   activeLeases,
-  selectedLease,
-  leaseRequestType,
-  setLeaseRequestType,
-  leaseRequestDate,
-  setLeaseRequestDate,
-  leaseRequestNote,
-  setLeaseRequestNote,
   busy,
-  onCreateLeaseRequest,
+  notificationState,
+  onEnableNotifications,
+  onSendTestNotification,
   onChangePassword,
   onLogout,
 }) {
@@ -55,7 +338,6 @@ export default function ProfileSection({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPasswords, setShowPasswords] = useState(false);
   const [passwordError, setPasswordError] = useState('');
-
   async function submitPasswordChange() {
     setPasswordError('');
     if (!currentPassword) {
@@ -94,7 +376,7 @@ export default function ProfileSection({
       setCopiedId(leaseId);
       setTimeout(() => setCopiedId((prev) => (prev === leaseId ? null : prev)), 2000);
     } catch {
-      // Ignore clipboard failures on restricted environments.
+      // Bỏ qua lỗi bộ nhớ tạm trên môi trường bị hạn chế.
     }
   }
 
@@ -104,7 +386,7 @@ export default function ProfileSection({
     try {
       await Linking.openURL(`tel:${clean}`);
     } catch {
-      // Ignore dialer errors on web/desktop browsers without tel handlers.
+      // Bỏ qua lỗi gọi điện trên trình duyệt không hỗ trợ liên kết số điện thoại.
     }
   }
 
@@ -254,7 +536,7 @@ export default function ProfileSection({
         </View>
       ))}
 
-      {/* Feature 2B: Room Inventory Assets synced from Web Admin */}
+      {/* Tài sản trong phòng được đồng bộ từ trang quản trị */}
       {activeLeases.some((lease) => (lease.assets ?? []).length > 0) ? (
         activeLeases
           .filter((lease) => (lease.assets ?? []).length > 0)
@@ -307,7 +589,7 @@ export default function ProfileSection({
           ))
       ) : null}
 
-      {/* Feature 2C: Resident CCCD & Temporary Residence Declaration Status */}
+      {/* Hồ sơ CCCD và tình trạng khai báo tạm trú */}
       {activeLeases.some((lease) => (lease.resident_profiles ?? []).length > 0) ? (
         activeLeases
           .filter((lease) => (lease.resident_profiles ?? []).length > 0)
@@ -352,91 +634,41 @@ export default function ProfileSection({
           ))
       ) : null}
 
-      {selectedLease ? (
-        <View style={[s.card, { borderTopWidth: 3, borderTopColor: colors.violet }]}>
-          <View style={s.inlineHeading}>
-            <CalendarDays size={19} color={colors.violet} />
-            <Text style={s.heading}>Kế hoạch hợp đồng</Text>
-          </View>
-          <Text style={s.muted}>
-            Gửi chủ trọ ngày bạn muốn gia hạn hoặc dự kiến trả phòng. Đây là yêu cầu trao đổi, chưa tự thay đổi hợp đồng.
-          </Text>
-          <View style={s.grid}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: leaseRequestType === 'renew' }}
-              onPress={() => setLeaseRequestType('renew')}
-              style={[s.chip, leaseRequestType === 'renew' && s.chipActive]}
-            >
-              <Text style={[s.chipText, leaseRequestType === 'renew' && s.chipTextActive]}>Xin gia hạn</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: leaseRequestType === 'move_out' }}
-              onPress={() => setLeaseRequestType('move_out')}
-              style={[s.chip, leaseRequestType === 'move_out' && s.chipActive]}
-            >
-              <Text style={[s.chipText, leaseRequestType === 'move_out' && s.chipTextActive]}>Báo dự kiến trả phòng</Text>
-            </Pressable>
-          </View>
-          {leaseRequestType === 'move_out' ? (
-            <Text style={s.noticeText}>
-              {selectedLease.allow_last_month_offset !== false
-                ? `Quy tắc phòng ${selectedLease.code}: Báo nghỉ trước ít nhất ${selectedLease.move_out_notice_days ?? 30} ngày sẽ đủ điều kiện cấn trừ trực tiếp tiền cọc vào tháng tiền nhà cuối cùng.`
-                : `Phòng ${selectedLease.code} hiện không bật chế độ cấn trừ tiền cọc vào tháng cuối.`}
-            </Text>
-          ) : null}
-
-          <View style={s.fieldGroup}>
-            <Text style={s.fieldLabel}>Ngày dự kiến (YYYY-MM-DD) *</Text>
-            <TextInput
-              style={s.input}
-              accessibilityLabel="Ngày dự kiến"
-              placeholder="Ví dụ: 2027-06-30"
-              placeholderTextColor={colors.inkMuted}
-              maxLength={10}
-              value={leaseRequestDate}
-              onChangeText={setLeaseRequestDate}
-            />
-          </View>
-
-          <View style={s.fieldGroup}>
-            <Text style={s.fieldLabel}>Ghi chú thêm</Text>
-            <TextInput
-              style={[s.input, s.multiline]}
-              accessibilityLabel="Ghi chú cho chủ trọ"
-              placeholder="Nội dung muốn trao đổi cùng chủ trọ (không bắt buộc)"
-              placeholderTextColor={colors.inkMuted}
-              multiline
-              maxLength={1000}
-              value={leaseRequestNote}
-              onChangeText={setLeaseRequestNote}
-            />
-          </View>
-
-          <Action
-            label={busy ? 'Đang gửi yêu cầu...' : 'Gửi yêu cầu'}
-            disabled={busy || !/^\d{4}-\d{2}-\d{2}$/.test(leaseRequestDate)}
-            onPress={onCreateLeaseRequest}
-          />
-
-          {(data.lease_requests ?? []).map((item) => (
-            <View style={s.cardMuted} key={item.id}>
-              <View style={s.line}>
-                <Text style={s.heading}>
-                  {item.request_type === 'renew' ? 'Xin gia hạn' : 'Báo trả phòng'} · {date(item.requested_date)}
-                </Text>
-                <Text style={s.caption}>
-                  {item.status === 'pending' ? 'Đang chờ' : item.status === 'accepted' ? 'Đã đồng ý' : 'Từ chối'}
-                </Text>
-              </View>
-              {item.owner_reply ? <Text style={s.muted}>Phản hồi: {item.owner_reply}</Text> : null}
+      {/* Thông báo đẩy trên thiết bị */}
+      <View style={[s.card, { borderTopWidth: 3, borderTopColor: colors.emerald }]}>
+        <View style={s.line}>
+          <View style={[s.inlineHeading, { flex: 1 }]}>
+            <BellRing size={19} color={colors.emerald} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.heading}>Thông báo đẩy trên thiết bị</Text>
+              <Text style={s.caption}>
+                {Platform.OS === 'web'
+                  ? 'Thông báo đẩy hỗ trợ trên ứng dụng Android/iOS. Bản web sẽ cập nhật khi tải lại.'
+                  : notificationState?.granted
+                    ? notificationState?.token
+                      ? 'Đã bật thông báo đẩy (hóa đơn mới, xác nhận thanh toán, sửa chữa).'
+                      : 'Đã bật thông báo cục bộ trên máy (tự báo khi có thay đổi mới).'
+                    : 'Chưa bật quyền nhận thông báo trên thiết bị này.'}
+              </Text>
             </View>
-          ))}
+          </View>
         </View>
-      ) : null}
+        {Platform.OS !== 'web' ? (
+          <View style={s.grid}>
+            <Action
+              label={notificationState?.granted ? 'Gửi thử thông báo' : 'Bật thông báo đẩy'}
+              variant={notificationState?.granted ? 'soft' : 'primary'}
+              size="sm"
+              icon={BellRing}
+              disabled={busy}
+              onPress={() => (notificationState?.granted ? onSendTestNotification?.() : onEnableNotifications?.())}
+              style={{ flex: 1 }}
+            />
+          </View>
+        ) : null}
+      </View>
 
-      {/* Collapsible Account Password Change Card */}
+      {/* Mục đổi mật khẩu có thể thu gọn */}
       <View style={[s.card, { borderTopWidth: 3, borderTopColor: colors.primary }]}>
         <Pressable
           accessibilityRole="button"

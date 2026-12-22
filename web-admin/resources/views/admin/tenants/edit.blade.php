@@ -1,4 +1,4 @@
-{-- Cập nhật người thuê: biểu mẫu riêng theo nghiệp vụ. --}
+{{-- Cập nhật người thuê: biểu mẫu riêng theo nghiệp vụ. --}}
 @extends('admin.shell')
 @section('title', $title)
 @section('content')

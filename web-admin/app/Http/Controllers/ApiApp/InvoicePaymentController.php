@@ -17,38 +17,50 @@ class InvoicePaymentController extends Controller
 {
     public function __construct(private readonly MoMoPaymentService $momo) {}
 
-    /** Ghi nhận thanh toán trực tuyến cho hóa đơn thuộc hợp đồng của người thuê hoặc người ở ghép. */
+    /** Gửi thông tin người thuê tự khai đã thanh toán để chủ trọ đối chiếu và xác nhận. */
     public function pay(PayInvoiceRequest $request, int $invoice): JsonResponse
     {
         $user = $request->user();
         $data = $request->validated();
 
-        $paid = DB::transaction(function () use ($user, $invoice, $data): array {
+        $submission = DB::transaction(function () use ($user, $invoice, $data): array {
             $record = $this->findAccessibleInvoiceForTenant($invoice, $user->id);
             abort_if($record->paid_at !== null, 409, 'Phiếu thu này đã được thanh toán trước đó.');
+            abort_if(
+                $record->paid_by_user_id !== null && $record->payment_method !== null,
+                409,
+                'Báo thanh toán của bạn đang chờ chủ trọ xác nhận.',
+            );
 
             $roomCode = preg_replace('/[^A-Za-z0-9]/', '', (string) ($record->lease->room->code ?? 'PHONG')) ?: 'PHONG';
             $reference = filled($data['payment_reference'] ?? null)
                 ? trim($data['payment_reference'])
                 : sprintf('APP-%s-HD%d-%s', strtoupper($roomCode), $record->id, now()->format('YmdHis'));
 
-            $record->paid_at = now();
             $record->payment_method = $data['payment_method'];
             $record->payment_reference = $reference;
             $record->payment_note = filled($data['payment_note'] ?? null) ? trim($data['payment_note']) : null;
             $record->paid_by_user_id = $user->id;
             $record->save();
 
-            return $this->formatPaidPayload($record);
+            return [
+                'id' => $record->id,
+                'paid_at' => null,
+                'payment_status' => 'pending_confirmation',
+                'payment_method' => $record->payment_method,
+                'payment_reference' => $record->payment_reference,
+                'payment_note' => $record->payment_note,
+                'total' => $this->computeNetTotal($record),
+            ];
         });
 
         return response()->json([
             'message' => sprintf(
-                'Thanh toán thành công %s ₫ · Mã giao dịch: %s.',
-                number_format($paid['total'], 0, ',', '.'),
-                $paid['payment_reference'],
+                'Đã gửi báo thanh toán %s ₫ · Mã giao dịch: %s. Phiếu đang chờ chủ trọ xác nhận đã nhận tiền.',
+                number_format($submission['total'], 0, ',', '.'),
+                $submission['payment_reference'],
             ),
-            'invoice' => $paid,
+            'invoice' => $submission,
         ]);
     }
 

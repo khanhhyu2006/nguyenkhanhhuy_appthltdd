@@ -57,6 +57,7 @@
                         <td>
                             <strong>{{ $profile->full_name }}</strong>
                             <small>{{ $roleLabels[$profile->role_type] ?? $profile->role_type }}</small>
+                            @if($profile->date_of_birth)<small>Sinh: {{ $profile->date_of_birth->format('d/m/Y') }}{{ $profile->gender ? ' · '.(['male' => 'Nam', 'female' => 'Nữ', 'other' => 'Khác'][$profile->gender] ?? '') : '' }}</small>@endif
                             @if($profile->note)<small>{{ $profile->note }}</small>@endif
                         </td>
                         <td>
@@ -66,13 +67,20 @@
                         <td>
                             <strong>{{ $profile->cccd_number }}</strong>
                             @if($profile->cccd_issued_on)<small>Cấp: {{ $profile->cccd_issued_on->format('d/m/Y') }}</small>@endif
+                            @if($profile->cccd_front_path && $profile->cccd_back_path)
+                                <small><span class="badge active">Ảnh CCCD: Đủ 2 mặt</span></small>
+                            @elseif($profile->cccd_front_path || $profile->cccd_back_path)
+                                <small><span class="badge attention">Ảnh CCCD: 1 mặt</span></small>
+                            @endif
                             @if($profile->phone)<small>SĐT: {{ $profile->phone }}</small>@endif
+                            @if($profile->permanent_address)<small>Thường trú: {{ $profile->permanent_address }}</small>@endif
                         </td>
                         <td>
                             <span class="{{ $badgeClass }}">{{ $label }}</span>
                             @if($profile->residence_expires_on)
                                 <small>Hạn: {{ $profile->residence_expires_on->format('d/m/Y') }}</small>
                             @endif
+                            @if($profile->submitted_at)<small>Người thuê gửi: {{ $profile->submitted_at->format('d/m/Y H:i') }}</small>@endif
                         </td>
                         <td>
                             <div class="table-actions">

@@ -45,14 +45,29 @@ class LeaseResource extends JsonResource
                 'estimated_value' => (int) $asset->estimated_value,
                 'note' => $asset->note,
             ])->values()->all(),
-            'resident_profiles' => collect($this->residentProfiles ?? [])->map(fn ($profile): array => [
-                'id' => $profile->id,
-                'full_name' => $profile->full_name,
-                'role_type' => $profile->role_type,
-                'cccd_masked' => $this->maskCccd((string) $profile->cccd_number),
-                'residence_status' => $profile->residence_status,
-                'residence_expires_on' => $this->dateValue($profile->residence_expires_on),
-            ])->values()->all(),
+            'resident_profiles' => collect($this->residentProfiles ?? [])->map(function ($profile) use ($request): array {
+                $isMine = $profile->tenant_user_id !== null && (int) $profile->tenant_user_id === (int) $request->user()?->id;
+
+                return [
+                    'id' => $profile->id,
+                    'full_name' => $profile->full_name,
+                    'role_type' => $profile->role_type,
+                    'is_mine' => $isMine,
+                    'date_of_birth' => $isMine ? $this->dateValue($profile->date_of_birth) : null,
+                    'gender' => $isMine ? $profile->gender : null,
+                    'phone' => $isMine ? $profile->phone : null,
+                    'permanent_address' => $isMine ? $profile->permanent_address : null,
+                    'cccd_number' => $isMine ? $profile->cccd_number : null,
+                    'cccd_issued_on' => $isMine ? $this->dateValue($profile->cccd_issued_on) : null,
+                    'cccd_issued_place' => $isMine ? $profile->cccd_issued_place : null,
+                    'cccd_front_url' => $isMine && $profile->cccd_front_token ? '/api/v1/resident-cccd/'.$profile->cccd_front_token : null,
+                    'cccd_back_url' => $isMine && $profile->cccd_back_token ? '/api/v1/resident-cccd/'.$profile->cccd_back_token : null,
+                    'cccd_masked' => $this->maskCccd((string) $profile->cccd_number),
+                    'residence_status' => $profile->residence_status,
+                    'residence_expires_on' => $this->dateValue($profile->residence_expires_on),
+                    'submitted_at' => $isMine ? $this->dateValue($profile->submitted_at) : null,
+                ];
+            })->values()->all(),
         ];
     }
 

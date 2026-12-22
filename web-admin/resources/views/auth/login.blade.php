@@ -11,7 +11,7 @@
         @include('admin.errors')
         <form method="post" action="{{ route('login') }}" class="fields">
             @csrf
-            <label>Email quản trị <input name="email" type="email" value="{{ old('email') }}" autocomplete="username" required maxlength="191"></label>
+            <label>Gmail quản trị <input name="email" type="email" value="{{ old('email') }}" autocomplete="username" required maxlength="191"></label>
             <label>Mật khẩu <input name="password" type="password" autocomplete="current-password" required maxlength="255"></label>
             <button class="primary">Đăng nhập</button>
         </form>

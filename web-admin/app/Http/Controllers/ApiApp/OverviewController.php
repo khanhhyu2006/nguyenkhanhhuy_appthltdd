@@ -36,7 +36,7 @@ class OverviewController extends Controller
             ->selectRaw('CASE WHEN (rent + electricity_cost + water_cost + service_cost) > deposit_offset_amount THEN (rent + electricity_cost + water_cost + service_cost - deposit_offset_amount) ELSE 0 END as total');
         $invoices = (clone $invoiceQuery)->orderByDesc('period')->orderByDesc('id')->paginate(20);
         $latest = (clone $invoiceQuery)->orderByDesc('period')->orderByDesc('id')->first();
-        $alerts = (clone $invoiceQuery)->whereNull('paid_at')
+        $alerts = (clone $invoiceQuery)->whereNull('paid_at')->whereNull('paid_by_user_id')
             ->where('due_on', '<=', today()->addDays(7)->toDateString())->orderBy('due_on')->limit(50)->get();
 
         $repairs = Repair::query()->with('images')->where('tenant_id', $user->id)->whereIn('lease_id', $leases->pluck('id'))
@@ -179,6 +179,7 @@ class OverviewController extends Controller
                     'rental_community_post_comments.user_id',
                     'rental_community_post_comments.body',
                     'rental_community_post_comments.created_at',
+                    'rental_community_post_comments.updated_at',
                     'users.full_name as author_name',
                 ])
                 ->groupBy('post_id');

@@ -1,4 +1,4 @@
-{-- Create lịch bảo trì: biểu mẫu riêng theo nghiệp vụ. --}
+{{-- Create lịch bảo trì: biểu mẫu riêng theo nghiệp vụ. --}}
 @extends('admin.shell')
 @section('title', $title)
 @section('content')

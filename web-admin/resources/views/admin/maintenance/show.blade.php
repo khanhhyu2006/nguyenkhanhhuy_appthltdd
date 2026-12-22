@@ -1,4 +1,4 @@
-{-- Chi tiết: Lịch bảo trì. --}
+{{-- Chi tiết: Lịch bảo trì. --}}
 @extends('admin.shell')
 @section('title', $title.' · Chi tiết')
 @section('content')

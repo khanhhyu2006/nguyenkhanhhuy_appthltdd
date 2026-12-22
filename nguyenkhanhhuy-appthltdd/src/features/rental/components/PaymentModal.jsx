@@ -1,4 +1,4 @@
-// In-app rent payment modal with MoMo API v2 integration (locked pre-filled amount), QR code, and manual confirmation.
+// Hộp thanh toán tiền phòng qua MoMo API v2, mã QR và xác nhận thủ công.
 import * as Clipboard from 'expo-clipboard';
 import {
   AlertCircle,
@@ -104,7 +104,7 @@ export default function PaymentModal({
           await Linking.openURL(momoSession.pay_url);
           return;
         } catch {
-          // Fall through to error message below.
+          // Tiếp tục để hiển thị thông báo lỗi bên dưới.
         }
       }
       setMomoError('Không thể mở ứng dụng hoặc trang thanh toán MoMo trên thiết bị này.');
@@ -134,7 +134,7 @@ export default function PaymentModal({
       setCopiedKey(key);
       setTimeout(() => setCopiedKey((current) => (current === key ? '' : current)), 2000);
     } catch {
-      // Ignore clipboard restriction on unsupported environments.
+      // Bỏ qua giới hạn bộ nhớ tạm trên môi trường không hỗ trợ.
     }
   }
 
@@ -154,7 +154,7 @@ export default function PaymentModal({
             overflow: 'hidden',
           }}
         >
-          {/* Modal Header */}
+          {/* Tiêu đề hộp thoại */}
           <View
             style={{
               flexDirection: 'row',
@@ -190,7 +190,7 @@ export default function PaymentModal({
           </View>
 
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14 }}>
-            {/* Amount Summary */}
+            {/* Tóm tắt số tiền */}
             <View style={[s.card, { borderLeftWidth: 4, borderLeftColor: isMomo ? MOMO_COLOR : colors.primary }]}>
               <View style={s.line}>
                 <Text style={s.caption}>Tổng số tiền cần thanh toán</Text>
@@ -221,7 +221,7 @@ export default function PaymentModal({
               ) : null}
             </View>
 
-            {/* Payment Method Selector */}
+            {/* Chọn phương thức thanh toán */}
             <View style={s.card}>
               <Text style={s.fieldLabel}>Chọn phương thức thanh toán</Text>
               <View style={s.grid}>
@@ -264,7 +264,7 @@ export default function PaymentModal({
               </View>
             </View>
 
-            {/* MoMo Gateway API v2 Flow OR Standard QR Flow */}
+            {/* Luồng thanh toán MoMo API v2 hoặc mã QR thông thường */}
             {isMomo ? (
               <View style={[s.card, { alignItems: 'center', gap: 12, borderColor: MOMO_BORDER }]}>
                 <View style={[s.badge, { backgroundColor: MOMO_SOFT, borderColor: MOMO_BORDER, alignSelf: 'center' }]}>
@@ -384,7 +384,7 @@ export default function PaymentModal({
               </View>
             )}
 
-            {/* Optional Manual Reference & Note */}
+            {/* Mã tham chiếu và ghi chú tùy chọn */}
             <View style={s.card}>
               <Text style={s.caption}>
                 {isMomo
@@ -419,7 +419,7 @@ export default function PaymentModal({
               <View style={[s.cardMuted, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
                 <ShieldCheck size={17} color={colors.primary} />
                 <Text style={[s.caption, { flex: 1, lineHeight: 17 }]}>
-                  Biên lai điện tử và mã giao dịch sẽ được lưu ngay vào cơ sở dữ liệu và đồng bộ lên trang quản trị của chủ trọ.
+                  Gửi báo thanh toán chưa có nghĩa là phiếu đã thu. Chủ trọ sẽ kiểm tra giao dịch và xác nhận khi đã nhận được tiền.
                 </Text>
               </View>
 
@@ -428,8 +428,8 @@ export default function PaymentModal({
                   busy
                     ? 'Đang xử lý thanh toán...'
                     : isMomo
-                      ? `Xác nhận đã chuyển MoMo thủ công · ${money(invoice.total)}`
-                      : `Xác nhận thanh toán · ${money(invoice.total)}`
+                      ? `Báo đã chuyển MoMo · chờ chủ trọ xác nhận · ${money(invoice.total)}`
+                      : `Báo đã chuyển khoản · chờ chủ trọ xác nhận · ${money(invoice.total)}`
                 }
                 variant={isMomo ? 'outline' : 'primary'}
                 icon={CreditCard}

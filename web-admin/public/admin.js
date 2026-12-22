@@ -5,6 +5,47 @@ document.querySelectorAll('[data-confirm]').forEach((form) => {
     });
 });
 
+// Tính ngày hết hạn hợp đồng từ ngày bắt đầu và thời hạn 3, 6 hoặc 12 tháng.
+document.querySelectorAll('[data-lease-term-form]').forEach((form) => {
+    const startsOn = form.querySelector('input[name="starts_on"]');
+    const endsOn = form.querySelector('[data-lease-ends-on]');
+    const term = form.querySelector('[data-lease-term]');
+    const hint = form.querySelector('[data-lease-term-hint]');
+    if (!startsOn || !endsOn || !term) return;
+
+    const calculateEndDate = () => {
+        const months = Number(term.value);
+        if (![3, 6, 12].includes(months) || !startsOn.value) {
+            if (hint) hint.textContent = 'Bạn có thể tự chọn ngày kết thúc theo thỏa thuận trong hợp đồng.';
+            return;
+        }
+
+        const [year, month, day] = startsOn.value.split('-').map(Number);
+        const targetMonth = month - 1 + months;
+        const targetYear = year + Math.floor(targetMonth / 12);
+        const normalizedMonth = targetMonth % 12;
+        const lastDay = new Date(Date.UTC(targetYear, normalizedMonth + 1, 0)).getUTCDate();
+        const endDate = new Date(Date.UTC(targetYear, normalizedMonth, Math.min(day, lastDay)));
+        endDate.setUTCDate(endDate.getUTCDate() - 1);
+        endsOn.value = endDate.toISOString().slice(0, 10);
+
+        if (hint) {
+            const label = months === 12 ? '1 năm' : `${months} tháng`;
+            hint.textContent = `Hợp đồng ${label}, từ ${startsOn.value.split('-').reverse().join('/')} đến ${endsOn.value.split('-').reverse().join('/')}.`;
+        }
+    };
+
+    term.addEventListener('change', calculateEndDate);
+    startsOn.addEventListener('change', calculateEndDate);
+    endsOn.addEventListener('change', () => {
+        if (term.value !== 'custom') {
+            term.value = 'custom';
+            if (hint) hint.textContent = 'Bạn đã tự chỉnh ngày kết thúc; hợp đồng sẽ lưu theo ngày đã chọn.';
+        }
+    });
+    if (term.value !== 'custom') calculateEndDate();
+});
+
 // Tự động cập nhật bảng tạm tính phiếu thanh toán (giá phòng + điện + nước + dịch vụ).
 document.querySelectorAll('[data-invoice-form]').forEach((form) => {
     const formatVnd = (value) => `${Number(value || 0).toLocaleString('vi-VN')} ₫`;

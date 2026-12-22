@@ -38,8 +38,10 @@ class DashboardController extends Controller
         $occupied = $leases->filter(fn ($lease) => $lease->settled_at === null && $lease->starts_on <= $today && $lease->ends_on >= $today)->keyBy('room_id');
         $leaseMembers = LeaseMember::query()->whereIn('lease_id', $leases->pluck('id'))
             ->orderBy('joined_on')->get()->groupBy('lease_id');
-        $invoices = DB::table('rental_invoices')->whereIn('lease_id', $leases->pluck('id'))
-            ->selectRaw('*, (rent + electricity_cost + water_cost + service_cost) as gross_total, CASE WHEN (rent + electricity_cost + water_cost + service_cost) > deposit_offset_amount THEN (rent + electricity_cost + water_cost + service_cost - deposit_offset_amount) ELSE 0 END as total')
+        $invoices = DB::table('rental_invoices')->leftJoin('users as payer', 'payer.id', '=', 'rental_invoices.paid_by_user_id')
+            ->whereIn('rental_invoices.lease_id', $leases->pluck('id'))
+            ->select('rental_invoices.*', 'payer.full_name as payment_submitter_name')
+            ->selectRaw('(rent + electricity_cost + water_cost + service_cost) as gross_total, CASE WHEN (rent + electricity_cost + water_cost + service_cost) > deposit_offset_amount THEN (rent + electricity_cost + water_cost + service_cost - deposit_offset_amount) ELSE 0 END as total')
             ->orderByDesc('period')->orderByDesc('id')->get();
         $collected = $invoices->filter(fn ($row) => $row->paid_at && substr($row->paid_at, 0, 7) === today()->format('Y-m'))->sum('total');
         $unpaidAmount = $invoices->whereNull('paid_at')->sum('total');

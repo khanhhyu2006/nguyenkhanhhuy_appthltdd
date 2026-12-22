@@ -1,4 +1,4 @@
-// Shared navigation labels, categories, and status labels.
+// Nhãn điều hướng, danh mục và trạng thái dùng chung.
 import { House, WalletCards, UsersRound, UserRound } from 'lucide-react-native';
 
 export const tabs = [
@@ -16,7 +16,7 @@ export const fees = [
 ];
 
 export const communityKinds = [
-  { key: 'market', label: 'Pass đồ', badge: 'Pass đồ', color: '#B45309', bg: '#FFFBEB', border: '#FDE68A' },
+  { key: 'market', label: 'Thanh lý đồ', badge: 'Thanh lý đồ', color: '#B45309', bg: '#FFFBEB', border: '#FDE68A' },
   { key: 'group_buy', label: 'Gom đơn', badge: 'Gom đơn', color: '#0369A1', bg: '#F0F9FF', border: '#BAE6FD' },
   { key: 'roommate', label: 'Tìm ở ghép', badge: 'Ở ghép', color: '#1E40AF', bg: '#EFF6FF', border: '#BFDBFE' },
   { key: 'sublease', label: 'Sang nhượng', badge: 'Sang nhượng', color: '#047857', bg: '#ECFDF5', border: '#A7F3D0' },

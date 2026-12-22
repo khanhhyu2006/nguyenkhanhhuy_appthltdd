@@ -1,4 +1,4 @@
-{{-- Màn hình quản trị mục: overview (Dashboard Doanh thu - Công nợ - Tỷ lệ lấp đầy & Xuất báo cáo CSV). --}}
+{{-- Màn hình tổng quan quản trị: doanh thu, công nợ, tỷ lệ lấp đầy và xuất báo cáo CSV. --}}
 @extends('admin.shell')
 @section('title', $titles['overview'])
 @section('content')
@@ -147,7 +147,7 @@
             ['Hợp đồng & Cư dân', 'Hợp đồng, sổ cọc, người thuê, CCCD & trả phòng', route('rentals.section', ['section' => 'leases'])],
             ['Hóa đơn & Thu tiền', 'Chốt điện nước hàng loạt, phiếu thu & báo cáo CSV', route('rentals.section', ['section' => 'invoices'])],
             ['Bảo trì & Sửa chữa', 'Yêu cầu báo hỏng có lịch hẹn & bảo trì định kỳ', route('rentals.section', ['section' => 'repairs'])],
-            ['Cộng đồng & Thông báo', 'Gửi thông báo dãy trọ, duyệt tin pass đồ & nhận hộ', route('rentals.announcements.index')],
+            ['Cộng đồng & Thông báo', 'Gửi thông báo dãy trọ, duyệt tin thanh lý đồ và yêu cầu nhận hàng', route('rentals.announcements.index')],
             ['Nhật ký quản trị', 'Tra cứu lịch sử thao tác và đối soát thay đổi', route('rentals.audit-logs.index')],
         ] as [$label, $description, $href])
             <a href="{{ $href }}"><strong>{{ $label }}</strong><span>{{ $description }}</span></a>

@@ -1,4 +1,4 @@
-// Crisp vector QR code rendered with toqr + react-native-svg for in-app rent payment.
+// Tạo mã QR dạng vector để thanh toán tiền phòng trong ứng dụng.
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';

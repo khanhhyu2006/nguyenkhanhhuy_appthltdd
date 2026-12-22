@@ -5,6 +5,7 @@ namespace App\Http\Controllers\ApiApp;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ApiApp\CreateCommunityPostRequest;
 use App\Models\CommunityPost;
+use App\Models\CommunityPostComment;
 use App\Models\CommunityPostImage;
 use App\Models\CommunityPostMember;
 use App\Models\Lease;
@@ -109,6 +110,53 @@ class CommunityPostController extends Controller
         ]);
     }
 
+    /** Cho tác giả chỉnh sửa nội dung, giá hoặc tình trạng bài viết đã đăng. */
+    public function update(Request $request, int $post): JsonResponse
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'min:3', 'max:150'],
+            'body' => ['required', 'string', 'min:5', 'max:3000'],
+            'price' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
+            'item_condition' => ['nullable', 'in:like_new,good,used,free'],
+        ], [
+            'title.required' => 'Vui lòng nhập tiêu đề bài đăng.',
+            'title.min' => 'Tiêu đề cần ít nhất 3 ký tự.',
+            'body.required' => 'Vui lòng nhập mô tả bài đăng.',
+            'body.min' => 'Mô tả cần ít nhất 5 ký tự.',
+            'price.integer' => 'Giá tiền phải là số nguyên.',
+            'item_condition.in' => 'Tình trạng món đồ không hợp lệ.',
+        ]);
+
+        $record = CommunityPost::query()
+            ->where('author_id', $request->user()->id)
+            ->whereIn('status', ['active', 'pending', 'rejected'])
+            ->findOrFail($post);
+
+        $record->title = trim($data['title']);
+        $record->body = trim($data['body']);
+        $record->price = array_key_exists('price', $data) ? $data['price'] : $record->price;
+        if ($record->kind === 'market') {
+            $record->item_condition = $data['item_condition'] ?? $record->item_condition;
+        }
+        if ($record->status === 'rejected' && in_array($record->kind, ['roommate', 'sublease'], true)) {
+            $record->status = 'pending';
+            $record->moderation_note = null;
+        }
+        $record->save();
+
+        return response()->json([
+            'id' => $record->id,
+            'status' => $record->status,
+            'title' => $record->title,
+            'body' => $record->body,
+            'price' => $record->price,
+            'item_condition' => $record->item_condition,
+            'message' => $record->status === 'pending'
+                ? 'Đã cập nhật bài đăng và gửi lại chủ trọ duyệt.'
+                : 'Đã cập nhật bài đăng thành công.',
+        ]);
+    }
+
     /** Cho tác giả đóng tin đang hoạt động hoặc đang chờ chủ trọ duyệt. */
     public function close(Request $request, int $post): array
     {
@@ -117,7 +165,7 @@ class CommunityPostController extends Controller
         $record->status = 'closed';
         $record->save();
 
-        return ['message' => $record->kind === 'market' ? 'Đã đánh dấu đã pass.' : 'Đã đóng tin.'];
+        return ['message' => $record->kind === 'market' ? 'Đã đánh dấu món đồ là đã thanh lý.' : 'Đã đóng tin.'];
     }
 
     /** Ghi nhận người thuê cùng dãy quan tâm tin, không cho tác giả tự tham gia. */
@@ -173,7 +221,52 @@ class CommunityPostController extends Controller
             'author_name' => $user->full_name,
             'body' => $comment->body,
             'created_at' => $comment->created_at?->toIso8601String(),
+            'edited' => false,
             'message' => 'Đã gửi bình luận.',
         ], 201);
+    }
+
+    /** Cho tác giả sửa nội dung bình luận của chính mình. */
+    public function updateComment(Request $request, int $post, int $comment): JsonResponse
+    {
+        $data = $request->validate([
+            'body' => ['required', 'string', 'min:2', 'max:500'],
+        ], [
+            'body.required' => 'Vui lòng nhập nội dung bình luận.',
+            'body.min' => 'Bình luận phải có ít nhất 2 ký tự.',
+            'body.max' => 'Bình luận tối đa 500 ký tự.',
+        ]);
+
+        $record = CommunityPostComment::query()
+            ->where('post_id', $post)
+            ->where('user_id', $request->user()->id)
+            ->findOrFail($comment);
+
+        $record->body = trim($data['body']);
+        $record->save();
+
+        return response()->json([
+            'id' => $record->id,
+            'post_id' => $record->post_id,
+            'body' => $record->body,
+            'edited' => true,
+            'updated_at' => $record->updated_at?->toIso8601String(),
+            'message' => 'Đã cập nhật bình luận.',
+        ]);
+    }
+
+    /** Cho tác giả thu hồi (xóa) bình luận của chính mình. */
+    public function deleteComment(Request $request, int $post, int $comment): JsonResponse
+    {
+        $record = CommunityPostComment::query()
+            ->where('post_id', $post)
+            ->where('user_id', $request->user()->id)
+            ->findOrFail($comment);
+
+        $record->delete();
+
+        return response()->json([
+            'message' => 'Đã thu hồi bình luận.',
+        ]);
     }
 }

@@ -11,16 +11,20 @@ class ResidentProfile extends Model
     protected $table = 'rental_resident_profiles';
 
     protected $fillable = [
-        'owner_id', 'lease_id', 'full_name', 'role_type', 'phone',
+        'owner_id', 'lease_id', 'tenant_user_id', 'full_name', 'date_of_birth', 'gender', 'role_type', 'phone', 'permanent_address',
         'cccd_number', 'cccd_issued_on', 'cccd_issued_place',
-        'residence_status', 'residence_expires_on', 'note',
+        'cccd_front_path', 'cccd_front_token', 'cccd_front_mime',
+        'cccd_back_path', 'cccd_back_token', 'cccd_back_mime',
+        'residence_status', 'residence_expires_on', 'submitted_at', 'note',
     ];
 
     protected function casts(): array
     {
         return [
             'cccd_issued_on' => 'date',
+            'date_of_birth' => 'date',
             'residence_expires_on' => 'date',
+            'submitted_at' => 'datetime',
         ];
     }
 

@@ -1,4 +1,4 @@
-{-- Chi tiết: Yêu cầu nhận hàng. --}
+{{-- Chi tiết: Yêu cầu nhận hàng. --}}
 @extends('admin.shell')
 @section('title', $title.' · Chi tiết')
 @section('content')

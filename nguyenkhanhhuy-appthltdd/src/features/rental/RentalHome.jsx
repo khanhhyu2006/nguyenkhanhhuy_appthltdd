@@ -21,14 +21,23 @@ import Action from './components/Action';
 import CommunitySection from './components/CommunitySection';
 import FinanceSection from './components/FinanceSection';
 import HomeSection from './components/HomeSection';
+import LeaseRequestPage from './components/LeaseRequestPage';
 import LoginView from './components/LoginView';
 import NoticesSection from './components/NoticesSection';
 import PaymentModal from './components/PaymentModal';
 import ProfileSection from './components/ProfileSection';
+import ResidenceRegistrationPage from './components/ResidenceRegistrationPage';
 import { tabs } from './config';
+import {
+  registerForPushNotificationsAsync,
+  sendTestNotification,
+  subscribeNotificationResponses,
+  syncOverviewNotifications,
+} from './notifications';
+import { shareInvoiceReceipt } from './receipt-share';
 import s from './styles';
 import { colors, pageThemes } from './theme';
-import { splitInvoice } from './utils';
+import { parseDisplayDateToIso, splitInvoice } from './utils';
 
 const SESSION_KEY = 'nha-tro.tenant-session.v1';
 
@@ -54,20 +63,16 @@ export function RentalHome({ children }) {
   const [repairImages, setRepairImages] = useState([]);
   const [roommates, setRoommates] = useState('');
   const [daysPresent, setDaysPresent] = useState('');
-  const [leaseRequestType, setLeaseRequestType] = useState('renew');
-  const [leaseRequestDate, setLeaseRequestDate] = useState('');
-  const [leaseRequestNote, setLeaseRequestNote] = useState('');
 
   const [communityLeaseId, setCommunityLeaseId] = useState(null);
-  const [parcelDescription, setParcelDescription] = useState('');
   const [composerOpen, setComposerOpen] = useState(false);
-  const [parcelComposerOpen, setParcelComposerOpen] = useState(false);
   const [communityKind, setCommunityKind] = useState('market');
   const [communityTitle, setCommunityTitle] = useState('');
   const [communityBody, setCommunityBody] = useState('');
   const [communityPrice, setCommunityPrice] = useState('');
   const [communityCondition, setCommunityCondition] = useState('good');
   const [communityImages, setCommunityImages] = useState([]);
+  const [notificationState, setNotificationState] = useState({ supported: false, granted: false, token: null });
 
   // Restore saved live Sanctum session and load fresh data from MySQL via Laravel API.
   // Any legacy offline-demo session is automatically cleared so the app always uses real database data.
@@ -119,7 +124,12 @@ export function RentalHome({ children }) {
 
   const tab = tabs.find((item) => item.path === path) ?? {
     path,
-    label: path === '/thong-bao' ? 'Thông báo' : 'Trang chủ',
+    label: {
+      '/thong-bao': 'Thông báo',
+      '/tam-tru': 'Đăng ký tạm trú',
+      '/yeu-cau-hop-dong': 'Kế hoạch hợp đồng',
+      '/bao-tri': 'Báo hỏng & bảo trì',
+    }[path] ?? 'Trang chủ',
   };
 
   function showSuccess(message) {
@@ -148,8 +158,35 @@ export function RentalHome({ children }) {
     }
   }
 
-  const refreshOverview = async (pageNumber = 1) => setData(await tenantApi.overview.get(token, pageNumber));
+  const refreshOverview = async (pageNumber = 1) => {
+    const nextOverview = await tenantApi.overview.get(token, pageNumber);
+    setData(nextOverview);
+    syncOverviewNotifications(nextOverview?.user_id, nextOverview);
+    return nextOverview;
+  };
   const load = (pageNumber = 1) => run(() => refreshOverview(pageNumber));
+
+  useEffect(() => {
+    return subscribeNotificationResponses((targetRoute) => {
+      if (targetRoute && path !== targetRoute) router.replace(targetRoute);
+    });
+  }, [path]);
+
+  useEffect(() => {
+    if (!token || !data?.user_id) return;
+    let active = true;
+    registerForPushNotificationsAsync().then((state) => {
+      if (!active) return;
+      setNotificationState(state);
+      if (state.granted && state.token) {
+        tenantApi.pushTokens.register(token, {
+          token: state.token,
+          platform: state.platform || 'android',
+        }).catch(() => {});
+      }
+    });
+    return () => { active = false; };
+  }, [token, data?.user_id]);
 
   async function handlePullRefresh() {
     if (!token) return;
@@ -248,7 +285,7 @@ export function RentalHome({ children }) {
         isModerated
           ? 'Đã gửi bài viết chờ chủ trọ duyệt.'
           : isMarket
-            ? 'Đã đăng tin pass đồ và lưu vào cơ sở dữ liệu thành công.'
+            ? 'Đã đăng tin thanh lý đồ và lưu vào cơ sở dữ liệu thành công.'
             : 'Đã đăng tin cộng đồng thành công.',
       );
     });
@@ -281,42 +318,73 @@ export function RentalHome({ children }) {
     return ok;
   }
 
-  function handleCreateParcel() {
-    if (!communityLease) return;
+  async function handleUpdatePost(post, payload) {
+    let ok = false;
+    await run(async () => {
+      const response = await tenantApi.community.updatePost(token, post.id, payload);
+      await refreshOverview();
+      showSuccess(response?.message || 'Đã cập nhật bài đăng.');
+      ok = true;
+    });
+    return ok;
+  }
+
+  async function handleUpdateComment(post, comment, body) {
+    let ok = false;
+    await run(async () => {
+      const response = await tenantApi.community.updateComment(token, post.id, comment.id, body);
+      await refreshOverview();
+      showSuccess(response?.message || 'Đã cập nhật bình luận.');
+      ok = true;
+    });
+    return ok;
+  }
+
+  function handleDeleteComment(post, comment) {
     run(async () => {
-      await tenantApi.parcels.create(token, {
-        lease_id: communityLease.id,
-        description: parcelDescription.trim(),
+      const response = await tenantApi.community.deleteComment(token, post.id, comment.id);
+      await refreshOverview();
+      showSuccess(response?.message || 'Đã thu hồi bình luận.');
+    });
+  }
+
+  async function handleShareReceipt(invoice) {
+    setError('');
+    setFeedback('');
+    try {
+      const lease = data?.leases?.find((item) => item.id === invoice.lease_id);
+      const roomLabel = lease ? `${lease.building} · ${lease.code}` : `Phòng #${invoice.lease_id}`;
+      const result = await shareInvoiceReceipt({
+        invoice,
+        roomLabel,
+        tenantName: data?.name,
       });
-      await refreshOverview();
-      setParcelDescription('');
-      setParcelComposerOpen(false);
-      showSuccess('Đã gửi lời nhờ nhận hộ cho cư dân cùng dãy.');
-    });
+      if (result?.message) showSuccess(result.message);
+    } catch (failure) {
+      setError(failure?.message || 'Không thể chia sẻ biên lai thanh toán.');
+    }
   }
 
-  function handleClaimParcel(parcel) {
-    run(async () => {
-      await tenantApi.parcels.claim(token, parcel.id);
-      await refreshOverview();
-      showSuccess('Đã xác nhận bạn nhận hộ gói hàng.');
-    });
+  async function handleEnableNotifications() {
+    const state = await registerForPushNotificationsAsync();
+    setNotificationState(state);
+    if (state.granted) {
+      if (state.token && token) {
+        await tenantApi.pushTokens.register(token, {
+          token: state.token,
+          platform: state.platform || 'android',
+        }).catch(() => {});
+      }
+      await sendTestNotification();
+      showSuccess('Đã bật thông báo đẩy trên thiết bị.');
+    } else if (state.supported) {
+      setError('Vui lòng cấp quyền thông báo trong cài đặt thiết bị.');
+    }
   }
 
-  function handleCompleteParcel(parcel) {
-    run(async () => {
-      await tenantApi.parcels.complete(token, parcel.id);
-      await refreshOverview();
-      showSuccess('Đã hoàn tất giao nhận gói hàng.');
-    });
-  }
-
-  function handleCancelParcel(parcel) {
-    run(async () => {
-      const response = await tenantApi.parcels.cancel(token, parcel.id);
-      await refreshOverview();
-      showSuccess(response?.message || 'Đã hủy lời nhờ nhận hộ đồ.');
-    });
+  async function handleSendTestNotification() {
+    const sent = await sendTestNotification();
+    if (sent) showSuccess('Đã gửi thử thông báo trên thiết bị.');
   }
 
   function handleCreateRepair() {
@@ -326,7 +394,7 @@ export function RentalHome({ children }) {
         lease_id: selectedLease.id,
         title: repairTitle.trim(),
         description: repairDescription.trim(),
-        preferred_date: repairPreferredDate.trim() || null,
+        preferred_date: repairPreferredDate.trim() ? parseDisplayDateToIso(repairPreferredDate) : null,
         preferred_time_slot: repairPreferredTimeSlot.trim() || null,
         images: repairImages,
       });
@@ -337,30 +405,42 @@ export function RentalHome({ children }) {
       setRepairPreferredTimeSlot('');
       setRepairImages([]);
       showSuccess(response?.message || 'Đã gửi yêu cầu báo bảo trì tới chủ trọ.');
+      open('/thong-bao');
     });
   }
 
-  function handleCreateLeaseRequest() {
-    if (!selectedLease) return;
-    run(async () => {
-      await tenantApi.leaseRequests.create(token, {
-        lease_id: selectedLease.id,
-        request_type: leaseRequestType,
-        requested_date: leaseRequestDate,
-        note: leaseRequestNote.trim() || null,
-      });
+  function handleCreateLeaseRequest(payload) {
+    if (!payload?.lease_id) return Promise.resolve(false);
+    let succeeded = false;
+    return run(async () => {
+      const response = await tenantApi.leaseRequests.create(token, payload);
       await refreshOverview();
-      setLeaseRequestNote('');
-      showSuccess('Đã gửi yêu cầu kế hoạch hợp đồng tới chủ trọ.');
+      showSuccess(response?.message || 'Đã gửi yêu cầu kế hoạch hợp đồng tới chủ trọ.');
+      succeeded = true;
+    }).then(() => succeeded);
+  }
+
+  async function handleSubmitResidenceProfile(payload) {
+    let succeeded = false;
+    await run(async () => {
+      const response = await tenantApi.residenceProfiles.submit(token, payload);
+      await refreshOverview();
+      showSuccess(response?.message || 'Đã gửi hồ sơ tạm trú cho chủ trọ kiểm tra.');
+      succeeded = true;
     });
+    return succeeded;
   }
 
   function handleLogout() {
     run(async () => {
       try {
+        if (token && notificationState?.token) {
+          await tenantApi.pushTokens.unregister(token, notificationState.token).catch(() => {});
+        }
         if (token) await tenantApi.auth.logout(token);
       } finally {
         await AsyncStorage.removeItem(SESSION_KEY);
+        setNotificationState({ supported: false, granted: false, token: null });
         setToken('');
         setData(null);
         open('/');
@@ -524,7 +604,6 @@ export function RentalHome({ children }) {
                 onStartPassPost={() => {
                   setCommunityKind('market');
                   setComposerOpen(true);
-                  setParcelComposerOpen(false);
                   open('/cong-dong');
                 }}
                 onPayInvoice={(invoice) => setPayingInvoice(invoice)}
@@ -551,6 +630,7 @@ export function RentalHome({ children }) {
                 busy={busy}
                 onLoadPage={(nextPage) => load(nextPage)}
                 onPayInvoice={(invoice) => setPayingInvoice(invoice)}
+                onShareReceipt={handleShareReceipt}
               />
             ) : null}
 
@@ -563,8 +643,6 @@ export function RentalHome({ children }) {
                 busy={busy}
                 composerOpen={composerOpen}
                 setComposerOpen={setComposerOpen}
-                parcelComposerOpen={parcelComposerOpen}
-                setParcelComposerOpen={setParcelComposerOpen}
                 communityKind={communityKind}
                 setCommunityKind={setCommunityKind}
                 communityTitle={communityTitle}
@@ -577,21 +655,18 @@ export function RentalHome({ children }) {
                 setCommunityCondition={setCommunityCondition}
                 communityImages={communityImages}
                 setCommunityImages={setCommunityImages}
-                parcelDescription={parcelDescription}
-                setParcelDescription={setParcelDescription}
                 onCreatePost={handleCreatePost}
+                onUpdatePost={handleUpdatePost}
                 onJoinPost={handleJoinPost}
                 onClosePost={handleClosePost}
                 onCommentPost={handleCommentPost}
-                onCreateParcel={handleCreateParcel}
-                onClaimParcel={handleClaimParcel}
-                onCompleteParcel={handleCompleteParcel}
-                onCancelParcel={handleCancelParcel}
+                onUpdateComment={handleUpdateComment}
+                onDeleteComment={handleDeleteComment}
                 onError={(message) => setError(message)}
               />
             ) : null}
 
-            {tab.path === '/thong-bao' ? (
+            {tab.path === '/thong-bao' || tab.path === '/bao-tri' ? (
               <NoticesSection
                 data={data}
                 endingSoon={endingSoon}
@@ -613,6 +688,9 @@ export function RentalHome({ children }) {
                 onCreateRepair={handleCreateRepair}
                 onOpenFinance={() => open('/tai-chinh')}
                 onOpenProfile={() => open('/ca-nhan')}
+                onOpenRepairs={() => open('/bao-tri')}
+                onBack={() => open('/thong-bao')}
+                showRepairPage={tab.path === '/bao-tri'}
                 onError={(message) => setError(message)}
               />
             ) : null}
@@ -623,16 +701,30 @@ export function RentalHome({ children }) {
                 email={email}
                 activeLeases={activeLeases}
                 selectedLease={selectedLease}
-                leaseRequestType={leaseRequestType}
-                setLeaseRequestType={setLeaseRequestType}
-                leaseRequestDate={leaseRequestDate}
-                setLeaseRequestDate={setLeaseRequestDate}
-                leaseRequestNote={leaseRequestNote}
-                setLeaseRequestNote={setLeaseRequestNote}
                 busy={busy}
-                onCreateLeaseRequest={handleCreateLeaseRequest}
+                notificationState={notificationState}
+                onEnableNotifications={handleEnableNotifications}
+                onSendTestNotification={handleSendTestNotification}
                 onChangePassword={handleChangePassword}
                 onLogout={handleLogout}
+              />
+            ) : null}
+
+            {tab.path === '/tam-tru' ? (
+              <ResidenceRegistrationPage
+                data={data}
+                activeLeases={activeLeases}
+                busy={busy}
+                onSubmit={handleSubmitResidenceProfile}
+              />
+            ) : null}
+
+            {tab.path === '/yeu-cau-hop-dong' ? (
+              <LeaseRequestPage
+                activeLeases={activeLeases}
+                requests={data.lease_requests ?? []}
+                busy={busy}
+                onSubmit={handleCreateLeaseRequest}
               />
             ) : null}
           </>

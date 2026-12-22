@@ -1,4 +1,4 @@
-{-- Chi tiết: Phòng trọ. --}
+{{-- Chi tiết: Phòng trọ. --}}
 @extends('admin.shell')
 @section('title', $title.' · Chi tiết')
 @section('content')

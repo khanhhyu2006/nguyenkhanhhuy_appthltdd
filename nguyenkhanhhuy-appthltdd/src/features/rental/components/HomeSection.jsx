@@ -1,8 +1,10 @@
-// Home dashboard: room overview, quick shortcuts, latest announcement highlight, and featured Pass đồ items.
+// Trang chủ: thông tin phòng, lối tắt, thông báo mới nhất và các món đồ thanh lý nổi bật.
 import {
   ArrowRight,
+  BadgeCheck,
   BookOpen,
   CreditCard,
+  CalendarDays,
   Home,
   Megaphone,
   ShoppingBag,
@@ -59,7 +61,7 @@ export default function HomeSection({
             ) : null}
           </View>
           <Text style={s.heroTitle}>Xin chào, {data.name}</Text>
-          <Text style={s.heroText}>Cập nhật nhanh hóa đơn, góc pass đồ và thông báo từ dãy trọ của bạn.</Text>
+          <Text style={s.heroText}>Cập nhật nhanh hóa đơn, góc thanh lý đồ và thông báo từ dãy trọ của bạn.</Text>
 
           <View style={s.heroStatsRow}>
             <Pressable
@@ -79,17 +81,17 @@ export default function HomeSection({
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Xem góc pass đồ"
+              accessibilityLabel="Xem góc thanh lý đồ"
               onPress={() => open('/cong-dong')}
               style={({ pressed }) => [s.heroStatBox, pressed && { opacity: 0.85 }]}
             >
-              <Text style={s.heroStatLabel}>Góc Pass đồ</Text>
+              <Text style={s.heroStatLabel}>Góc thanh lý đồ</Text>
               <Text style={s.heroStatValue}>{passItems.length} món</Text>
               <Text style={s.heroStatLabel} numberOfLines={1}>Đang pass trong dãy</Text>
             </Pressable>
           </View>
 
-          {latest && !latest.paid_at ? (
+          {latest && !latest.paid_at && latest.payment_status !== 'pending_confirmation' ? (
             <Action
               label={`Thanh toán kỳ ${latest.period.slice(0, 7)} · ${money(latest.total)}`}
               variant="amber"
@@ -101,11 +103,11 @@ export default function HomeSection({
         </View>
       </ImageBackground>
 
-      {/* Quick Actions */}
+      {/* Thao tác nhanh */}
       <View style={s.quickGrid}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Đăng pass đồ ngay"
+          accessibilityLabel="Đăng tin thanh lý đồ ngay"
           onPress={onStartPassPost}
           style={({ pressed }) => [
             s.quickTile,
@@ -116,7 +118,7 @@ export default function HomeSection({
           <View style={[s.quickIconWrap, { backgroundColor: colors.white }]}>
             <ShoppingBag size={20} color={colors.amber} />
           </View>
-          <Text style={[s.heading, { color: colors.amberDark }]}>Pass đồ ngay</Text>
+          <Text style={[s.heading, { color: colors.amberDark }]}>Đồ thanh lý mới</Text>
           <Text style={[s.caption, { color: colors.amberDark }]}>Đăng ảnh đồ cần thanh lý</Text>
         </Pressable>
 
@@ -140,7 +142,7 @@ export default function HomeSection({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Báo hỏng sửa chữa"
-          onPress={() => open('/thong-bao')}
+          onPress={() => open('/bao-tri')}
           style={({ pressed }) => [
             s.quickTile,
             { backgroundColor: colors.roseSoft, borderColor: colors.roseBorder },
@@ -170,16 +172,50 @@ export default function HomeSection({
           <Text style={[s.heading, { color: colors.violetDark }]}>Sổ tay phòng</Text>
           <Text style={[s.caption, { color: colors.violetDark }]}>Wi-Fi, PCCC & hợp đồng</Text>
         </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Đăng ký tạm trú"
+          onPress={() => open('/tam-tru')}
+          style={({ pressed }) => [
+            s.quickTile,
+            { backgroundColor: colors.blueSoft, borderColor: colors.blueBorder },
+            pressed && { opacity: 0.82 },
+          ]}
+        >
+          <View style={[s.quickIconWrap, { backgroundColor: colors.white }]}>
+            <BadgeCheck size={20} color={colors.blue} />
+          </View>
+          <Text style={[s.heading, { color: colors.blue }]}>Đăng ký tạm trú</Text>
+          <Text style={[s.caption, { color: colors.blue }]}>Khai thông tin cư trú</Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Mở kế hoạch hợp đồng"
+          onPress={() => open('/yeu-cau-hop-dong')}
+          style={({ pressed }) => [
+            s.quickTile,
+            { backgroundColor: colors.amberSoft, borderColor: colors.amberBorder },
+            pressed && { opacity: 0.82 },
+          ]}
+        >
+          <View style={[s.quickIconWrap, { backgroundColor: colors.white }]}>
+            <CalendarDays size={20} color={colors.amberDark} />
+          </View>
+          <Text style={[s.heading, { color: colors.amberDark }]}>Kế hoạch hợp đồng</Text>
+          <Text style={[s.caption, { color: colors.amberDark }]}>Xin gia hạn hoặc báo trả phòng</Text>
+        </Pressable>
       </View>
 
-      {/* Featured Pass đồ Strip */}
+      {/* Danh sách món đồ thanh lý nổi bật */}
       {passItems.length ? (
         <View style={{ gap: 10 }}>
           <View style={s.sectionHeading}>
             <Text style={s.sectionTitle}>Đang pass trong dãy</Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Xem tất cả tin pass đồ"
+              accessibilityLabel="Xem tất cả tin thanh lý đồ"
               onPress={() => open('/cong-dong')}
               style={s.inlineHeading}
             >

@@ -1,4 +1,4 @@
-{-- Xác nhận xóa lịch bảo trì. --}
+{{-- Xác nhận xóa lịch bảo trì. --}}
 @extends('admin.shell')
 @section('title', $title)
 @section('content')

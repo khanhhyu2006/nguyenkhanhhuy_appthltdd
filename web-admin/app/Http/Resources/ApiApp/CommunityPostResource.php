@@ -39,6 +39,7 @@ class CommunityPostResource extends JsonResource
                 'author_name' => $comment->author_name,
                 'body' => $comment->body,
                 'created_at' => $comment->created_at?->toIso8601String(),
+                'edited' => $comment->updated_at !== null && $comment->created_at !== null && $comment->updated_at->gt($comment->created_at),
             ])->values()->all(),
         ];
     }

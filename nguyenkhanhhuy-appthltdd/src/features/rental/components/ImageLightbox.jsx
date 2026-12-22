@@ -1,4 +1,4 @@
-// Full-screen photo viewer modal with multi-image thumbnail strip for Pass đồ and repair photos.
+// Hộp xem ảnh toàn màn hình, có dải ảnh thu nhỏ cho tin thanh lý đồ và ảnh báo hỏng.
 import { ChevronLeft, ChevronRight, X } from 'lucide-react-native';
 import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';

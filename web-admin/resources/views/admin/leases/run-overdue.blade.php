@@ -12,7 +12,7 @@
         </div>
     </header>
     <div class="record-form">
-        <p>Hệ thống sẽ kiểm tra tất cả hợp đồng đang bật chế độ <strong>tự động trừ dần tiền cọc khi quá hạn</strong> (hiện có <strong>{{ $leases->count() }}</strong> hợp đồng đủ điều kiện còn số dư cọc) và tạo bút toán cấn trừ kèm thông báo gửi tới app người thuê.</p>
+        <p>Hệ thống sẽ kiểm tra tất cả hợp đồng đang bật chế độ <strong>tự động trừ dần tiền cọc khi quá hạn</strong> (hiện có <strong>{{ $leases->count() }}</strong> hợp đồng đủ điều kiện còn số dư cọc) và tạo bút toán cấn trừ kèm thông báo gửi tới ứng dụng người thuê.</p>
 
         @if($leases->isNotEmpty())
             <div class="table-scroll">

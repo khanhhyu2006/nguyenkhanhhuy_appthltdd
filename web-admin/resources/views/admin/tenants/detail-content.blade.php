@@ -24,7 +24,7 @@
         <form class="fields editor" method="post" action="{{ route('rentals.deposit.adjust', $record->id) }}">@csrf
             <label>Điều chỉnh sổ cọc<select name="type" required><option value="deduction">Khấu trừ thiệt hại / sửa chữa</option><option value="refund">Hoàn trả cọc khi trả phòng</option><option value="top_up">Bổ sung thêm tiền cọc</option></select></label>
             <label>Số tiền (₫)<input type="number" name="amount" min="1" required></label>
-            <label class="wide">Lý do biến động (hiển thị minh bạch trên app người thuê)<input name="reason" maxlength="500" placeholder="Ví dụ: Hoàn trả cọc còn lại sau khi kiểm tra bàn giao phòng" required></label>
+            <label class="wide">Lý do biến động (hiển thị minh bạch trên ứng dụng người thuê)<input name="reason" maxlength="500" placeholder="Ví dụ: Hoàn trả cọc còn lại sau khi kiểm tra bàn giao phòng" required></label>
             <div><button>Ghi nhận biến động cọc</button></div>
         </form>
         <div class="table-scroll"><table class="admin-table"><thead><tr><th>Thời gian</th><th>Loại giao dịch</th><th>Biến động</th><th>Số dư sau GD</th><th>Lý do</th></tr></thead><tbody>

@@ -44,6 +44,7 @@ Route::middleware(EnsureAdministrator::class)->prefix('rentals')->name('rentals.
     Route::get('/residents/create', [ResidentProfileController::class, 'create'])->name('residents.create');
     Route::post('/residents', [ResidentProfileController::class, 'store'])->name('residents.store');
     Route::get('/residents/{profile}/edit', [ResidentProfileController::class, 'edit'])->whereNumber('profile')->name('residents.edit');
+    Route::get('/residents/{profile}/cccd/{side}', [ResidentProfileController::class, 'showCccdImage'])->whereNumber('profile')->whereIn('side', ['front', 'back'])->name('residents.cccd');
     Route::put('/residents/{profile}', [ResidentProfileController::class, 'update'])->whereNumber('profile')->name('residents.update');
     Route::get('/residents/{profile}/delete', [ResidentProfileController::class, 'confirmDelete'])->whereNumber('profile')->name('residents.delete.confirm');
     Route::delete('/residents/{profile}', [ResidentProfileController::class, 'destroy'])->whereNumber('profile')->name('residents.destroy');

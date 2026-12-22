@@ -1,4 +1,4 @@
-{-- Edit phòng trọ: biểu mẫu riêng theo nghiệp vụ. --}
+{{-- Edit phòng trọ: biểu mẫu riêng theo nghiệp vụ. --}}
 @extends('admin.shell')
 @section('title', $title)
 @section('content')

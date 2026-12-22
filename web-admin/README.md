@@ -1,6 +1,6 @@
 # Hệ thống quản lý phòng trọ
 
-Web Admin dùng Laravel 13, Blade và MySQL. App người thuê dùng Expo/React Native; hai phần hiện kết nối qua API Laravel.
+Trang quản trị dùng Laravel 13, Blade và MySQL. Ứng dụng người thuê dùng Expo/React Native; hai phần hiện kết nối qua API Laravel.
 
 ## Chạy Web Admin và nạp dữ liệu mẫu
 
@@ -16,9 +16,9 @@ php artisan migrate --seed
 
 Mở `http://127.0.0.1:8000/`. Seeder có thể chạy lại; nó tạo/cập nhật bộ tài khoản demo và thêm dữ liệu phòng mẫu mà không xóa các phòng khác.
 
-## Tài khoản demo
+## Tài khoản dùng thử
 
-| Khu vực | Email | Mật khẩu |
+| Khu vực | Gmail | Mật khẩu |
 | --- | --- | --- |
 | Admin | `admin@phongtro.local` | `Admin@PhongTro2026` |
 | App người thuê | `tenant@phongtro.local` | `NguoiThue@2026!` |
@@ -28,7 +28,7 @@ Mở `http://127.0.0.1:8000/`. Seeder có thể chạy lại; nó tạo/cập nh
 
 ## Dữ liệu mẫu
 
-`php artisan db:seed --force` nạp 3 phòng, 2 hợp đồng, 5 phiếu thu, thông tin sổ tay phòng, một yêu cầu sửa chữa và một yêu cầu gia hạn. Các hóa đơn mẫu có nhiều kỳ để app minh họa cảnh báo tiêu thụ điện/nước tăng. Seeder giữ lại dữ liệu phòng khác trong database.
+`php artisan db:seed --force` nạp 3 phòng, 2 hợp đồng, 5 phiếu thu, thông tin sổ tay phòng, một yêu cầu sửa chữa và một yêu cầu gia hạn. Các hóa đơn mẫu có nhiều kỳ để ứng dụng minh họa cảnh báo tiêu thụ điện/nước tăng. Seeder giữ lại dữ liệu phòng khác trong cơ sở dữ liệu.
 
 App Expo mặc định kết nối Laravel tại `127.0.0.1:8000` trên web và `10.0.2.2:8000` trên Android Emulator. Điện thoại thật cần đặt `EXPO_PUBLIC_RENTAL_API_URL` thành địa chỉ LAN của máy tính đang chạy Laravel, ví dụ `http://192.168.1.20:8000`.
 
@@ -36,13 +36,13 @@ App Expo mặc định kết nối Laravel tại `127.0.0.1:8000` trên web và 
 
 | Đường dẫn | Chức năng |
 | --- | --- |
-| `routes/api.php` | Route API dành cho app người thuê, nhóm đăng nhập, tổng quan, hỗ trợ, gói hàng và cộng đồng. |
-| `app/Http/Controllers/ApiApp/` | Controller cho các API mà app người thuê gọi. |
+| `routes/api.php` | Đường dẫn API dành cho ứng dụng người thuê, gồm đăng nhập, tổng quan, hỗ trợ, gói hàng và cộng đồng. |
+| `app/Http/Controllers/ApiApp/` | Bộ điều khiển cho các API mà ứng dụng người thuê gọi. |
 | `app/Http/Middleware/ApiApp/EnsureTenantAccess.php` | Kiểm tra token, trạng thái tài khoản và quyền tenant trước khi vào API riêng tư. |
 | `routes/web.php` | Route giao diện web admin; mỗi nhóm trang/form trỏ tới controller tương ứng. |
 | `app/Http/Controllers/Admin/Auth/` | Đăng nhập admin và xác thực hai lớp. |
-| `app/Http/Controllers/Admin/Rental/DashboardController.php` | Dữ liệu dashboard và danh sách cho các mục quản trị. |
-| `app/Http/Controllers/Admin/Rental/` | Thao tác admin chia theo phòng, hợp đồng, hóa đơn, bảo trì, yêu cầu hợp đồng và duyệt tin. |
+| `app/Http/Controllers/Admin/Rental/DashboardController.php` | Dữ liệu tổng quan và danh sách cho các mục quản trị. |
+| `app/Http/Controllers/Admin/Rental/` | Chức năng quản trị được chia theo phòng, hợp đồng, hóa đơn, bảo trì, yêu cầu hợp đồng và duyệt tin. |
 | `app/Http/Middleware/Admin/EnsureAdministrator.php` | Xác thực quyền truy cập các trang quản trị. |
 | `app/Http/Requests/Admin/LoginRequest.php` | Kiểm tra dữ liệu đăng nhập admin. |
 | `app/Http/Requests/Admin/` và `app/Http/Requests/ApiApp/` | FormRequest tách quy tắc kiểm tra dữ liệu theo nghiệp vụ và vai trò. |
@@ -50,15 +50,15 @@ App Expo mặc định kết nối Laravel tại `127.0.0.1:8000` trên web và 
 | `app/Http/Resources/ApiApp/` | Chọn và định dạng dữ liệu JSON trả về; `TenantOverviewResource` đang dùng cho API trang tổng quan. |
 | `resources/views/admin/rentals.blade.php` | Nội dung các mục quản trị; `shell.blade.php` là khung và sidebar. |
 | `database/migrations/` | Lịch sử thay đổi cấu trúc bảng MySQL. |
-| `database/seeders/RentalDemoSeeder.php` | Dữ liệu mẫu để thử các luồng quản trị và app người thuê. |
+| `database/seeders/RentalDemoSeeder.php` | Dữ liệu mẫu để thử các luồng quản trị và ứng dụng người thuê. |
 
-Trong mục **Hợp đồng thuê**, admin có thể thêm thành viên theo từng hợp đồng. Nếu email đã có tài khoản app, hệ thống liên kết ngay để người ở ghép xem chung hợp đồng và hóa đơn; bấm **Đã rời phòng** sẽ lưu lịch sử và dừng quyền truy cập hợp đồng đó.
+Trong mục **Hợp đồng thuê**, quản trị viên có thể thêm thành viên theo từng hợp đồng. Nếu Gmail đã có tài khoản ứng dụng, hệ thống liên kết ngay để người ở ghép xem chung hợp đồng và hóa đơn; bấm **Đã rời phòng** sẽ lưu lịch sử và dừng quyền truy cập hợp đồng đó.
 
 ### Nhóm API tenant
 
 Trong `routes/api.php`, giữ nguyên tiền tố `/api/v1/tenant` và sắp theo nhóm: đăng nhập/đăng xuất, tổng quan, báo sửa chữa/yêu cầu hợp đồng, Parcel Buddy, bài đăng cộng đồng. Các API cần đăng nhập được bảo vệ bởi `auth:sanctum` và `EnsureTenantAccess`.
 
-Controller tương ứng nằm trong `app/Http/Controllers/ApiApp/`: `AuthController`, `OverviewController`, `RepairController`, `LeaseRequestController`, `ParcelRequestController`, `CommunityPostController`.
+Các bộ điều khiển tương ứng nằm trong `app/Http/Controllers/ApiApp/`: `AuthController`, `OverviewController`, `RepairController`, `LeaseRequestController`, `ParcelRequestController`, `CommunityPostController`.
 
 ### Cây thư mục backend hiện tại
 

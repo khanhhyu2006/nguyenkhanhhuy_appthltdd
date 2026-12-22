@@ -19,6 +19,7 @@ class UpdateLeaseRequest extends FormRequest
             'tenant' => ['required', 'string', 'max:150'],
             'starts_on' => ['required', 'date_format:Y-m-d'],
             'ends_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
+            'term_months' => ['nullable', 'in:3,6,12,custom'],
             'deposit' => ['required', 'integer', 'min:0', 'max:1000000000'],
             'allow_last_month_offset' => ['nullable', 'boolean'],
             'move_out_notice_days' => ['nullable', 'integer', 'min:1', 'max:180'],

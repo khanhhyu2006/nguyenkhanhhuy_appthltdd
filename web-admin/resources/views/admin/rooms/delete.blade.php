@@ -1,4 +1,4 @@
-{-- Xác nhận xóa phòng trọ. --}
+{{-- Xác nhận xóa phòng trọ. --}}
 @extends('admin.shell')
 @section('title', $title)
 @section('content')

@@ -1,2 +1,2 @@
-// Route anchor for Parcel Buddy and neighborhood community posts.
+// Điểm định tuyến cho tin cộng đồng trong khu trọ.
 export default function CommunityRoute() { return null; }

@@ -4,9 +4,26 @@
     $leaseLabel = fn ($lease) => $roomLabel($lease->room).' · '.$lease->tenant;
 @endphp
 <h3>{{ $record ? 'Thông tin hợp đồng' : 'Tạo hợp đồng mới' }}</h3>
-        <form class="fields editor" method="post" action="{{ $record ? route('rentals.lease.update', $record->id) : route('rentals.lease') }}">@csrf @if($record) @method('PUT') @endif
-            <label>Phòng<select name="room_id" required>@foreach($rooms as $room)<option value="{{ $room->id }}" @selected(old('room_id', $record?->room_id ?? request()->query('room_id')) == $room->id)>{{ $roomLabel($room) }}</option>@endforeach</select></label><label>Người đứng tên<input name="tenant" value="{{ old('tenant', $record?->tenant) }}" maxlength="150" required></label>
-            <label>Bắt đầu<input type="date" name="starts_on" value="{{ old('starts_on', $record?->starts_on?->format('Y-m-d')) }}" required></label><label>Kết thúc<input type="date" name="ends_on" value="{{ old('ends_on', $record?->ends_on?->format('Y-m-d')) }}" required></label><label>Tiền cọc (₫)<input type="number" name="deposit" value="{{ old('deposit', $record?->deposit ?? 0) }}" min="0" required></label>
+<p class="muted">Phòng đang có người thuê được đánh dấu và khóa chọn. Khi sửa hợp đồng hiện tại, phòng của chính hợp đồng đó vẫn được giữ lựa chọn.</p>
+        <form class="fields editor" method="post" action="{{ $record ? route('rentals.lease.update', $record->id) : route('rentals.lease') }}" data-lease-term-form>@csrf @if($record) @method('PUT') @endif
+            <label>Phòng<select name="room_id" required>
+                @foreach($rooms as $room)
+                    @php($occupiedByOtherLease = $room->currentLease && $room->currentLease->id !== $record?->id)
+                    <option value="{{ $room->id }}"{{ $occupiedByOtherLease ? ' disabled' : '' }}{{ old('room_id', $record?->room_id ?? request()->query('room_id')) == $room->id ? ' selected' : '' }}>
+                        {{ $roomLabel($room) }}{{ $occupiedByOtherLease ? ' · ĐÃ CÓ NGƯỜI THUÊ — '.$room->currentLease->tenant : ($room->currentLease ? ' · Phòng hiện tại của hợp đồng' : ' · Còn trống') }}
+                    </option>
+                @endforeach
+            </select></label><label>Người đứng tên<input name="tenant" value="{{ old('tenant', $record?->tenant) }}" maxlength="150" required></label>
+            <label>Ngày bắt đầu<input type="date" name="starts_on" value="{{ old('starts_on', $record?->starts_on?->format('Y-m-d') ?? (!$record ? today()->format('Y-m-d') : null)) }}" required></label>
+            <label>Thời hạn hợp đồng<select name="term_months" data-lease-term>
+                <option value="3" @selected(old('term_months', $record ? 'custom' : '3') === '3')>3 tháng</option>
+                <option value="6" @selected(old('term_months', $record ? 'custom' : '3') === '6')>6 tháng</option>
+                <option value="12" @selected(old('term_months', $record ? 'custom' : '3') === '12')>1 năm</option>
+                <option value="custom" @selected(old('term_months', $record ? 'custom' : '3') === 'custom')>Tự chọn ngày kết thúc</option>
+            </select></label>
+            <label>Ngày kết thúc<input type="date" name="ends_on" data-lease-ends-on value="{{ old('ends_on', $record?->ends_on?->format('Y-m-d')) }}" required></label>
+            <p class="muted wide" data-lease-term-hint>Chọn thời hạn để tự tính ngày kết thúc từ ngày bắt đầu. Ngày kết thúc là ngày cuối cùng của hợp đồng.</p>
+            <label>Tiền cọc (₫)<input type="number" name="deposit" value="{{ old('deposit', $record?->deposit ?? 0) }}" min="0" required></label>
             <div class="wide invoice-preview">
                 <h4>Quy tắc quản lý &amp; cấn trừ tiền cọc linh hoạt</h4>
                 <label style="display:flex;align-items:center;gap:8px;font-weight:600;"><input type="hidden" name="allow_last_month_offset" value="0"><input type="checkbox" name="allow_last_month_offset" value="1" style="width:auto;" @checked((bool) old('allow_last_month_offset', $record?->allow_last_month_offset ?? true))> Cho phép cấn trừ tiền cọc vào tháng tiền nhà cuối cùng khi khách báo nghỉ trước hạn</label>
@@ -15,25 +32,25 @@
                 <label>Số ngày trễ hạn để tự động trừ cọc<input type="number" name="overdue_offset_days" value="{{ old('overdue_offset_days', $record?->overdue_offset_days ?? 10) }}" min="1" max="90"></label>
             </div>
             @if(!$record)
-                <label>Email cấp tài khoản app (tuỳ chọn)<input type="email" name="tenant_email" value="{{ old('tenant_email') }}" maxlength="191" placeholder="Chưa có tài khoản sẽ tự tạo mới"></label>
+                <label>Gmail cấp tài khoản ứng dụng (tùy chọn)<input type="email" name="tenant_email" value="{{ old('tenant_email') }}" maxlength="191" placeholder="Chưa có tài khoản sẽ tự tạo mới"></label>
                 <label>Mật khẩu app (để trống sẽ tự sinh)<input type="text" name="tenant_password" value="{{ old('tenant_password') }}" minlength="8" maxlength="100" placeholder="Tối thiểu 8 ký tự"></label>
             @endif
             <div><button class="primary">{{ $record ? 'Lưu hợp đồng' : 'Tạo hợp đồng' }}</button></div>
         </form>
         @if($record)
-            <h3>Tài khoản người thuê chính</h3><p class="muted">Email hiện tại: {{ $record->tenantUser?->email ?? 'Chưa cấp tài khoản' }} · Nhập email mới để chủ trọ tự tạo tài khoản app và gắn vào hợp đồng.</p>
+            <h3>Tài khoản người thuê chính</h3><p class="muted">Gmail hiện tại: {{ $record->tenantUser?->email ?? 'Chưa cấp tài khoản' }} · Nhập Gmail mới để chủ trọ tự tạo tài khoản ứng dụng và gắn vào hợp đồng.</p>
             <form class="fields editor" method="post" action="{{ route('rentals.tenant.link', $record->id) }}">@csrf
-                <label>Email đăng nhập app<input type="email" name="email" value="{{ old('email', $record->tenantUser?->email) }}" placeholder="nguoithue@email.com" maxlength="191" required></label>
+                <label>Gmail đăng nhập ứng dụng<input type="email" name="email" value="{{ old('email', $record->tenantUser?->email) }}" placeholder="nguoithue@gmail.com" maxlength="191" required></label>
                 <label>Mật khẩu cấp mới (để trống sẽ tự sinh)<input type="text" name="password" minlength="8" maxlength="100" placeholder="Chỉ áp dụng khi tạo tài khoản mới"></label>
-                <div><button class="primary">Tạo / liên kết tài khoản app</button></div>
+                <div><button class="primary">Tạo / liên kết tài khoản ứng dụng</button></div>
             </form>
             <h3>Thành viên ở ghép</h3>
             @forelse($record->members as $member)<div class="member-line"><span>{{ $member->full_name }} · {{ $member->email ?: 'Chưa có email' }} · vào {{ $member->joined_on?->format('Y-m-d') }}{{ $member->left_on ? ' · đã rời '.$member->left_on->format('Y-m-d') : '' }}</span>@if(!$member->left_on)<form method="post" action="{{ route('rentals.lease.member.leave', [$record->id, $member->id]) }}" data-confirm="Ghi nhận người này đã rời phòng?">@csrf<button class="secondary">Đánh dấu đã rời</button></form>@endif</div>
             @empty<p class="empty">Chưa có thành viên ở ghép.</p>@endforelse
-            <p class="muted">Khi nhập email cho người ở ghép chưa có tài khoản, hệ thống tự tạo tài khoản app để đăng nhập ngay.</p>
+            <p class="muted">Khi nhập Gmail cho người ở ghép chưa có tài khoản, hệ thống tự tạo tài khoản ứng dụng để đăng nhập ngay.</p>
             <form class="fields editor" method="post" action="{{ route('rentals.lease.member', $record->id) }}">@csrf
                 <label>Họ tên<input name="full_name" value="{{ old('full_name') }}" maxlength="150" required></label>
-                <label>Email cấp tài khoản app<input type="email" name="email" value="{{ old('email') }}" maxlength="191" placeholder="Nhập email để tạo/liên kết app"></label>
+                <label>Gmail cấp tài khoản ứng dụng<input type="email" name="email" value="{{ old('email') }}" maxlength="191" placeholder="Nhập Gmail để tạo/liên kết tài khoản"></label>
                 <label>Mật khẩu app (để trống sẽ tự sinh)<input type="text" name="password" minlength="8" maxlength="100" placeholder="Tối thiểu 8 ký tự"></label>
                 <label>Số điện thoại<input name="phone" value="{{ old('phone') }}" maxlength="30"></label>
                 <label>Ngày vào ở<input type="date" name="joined_on" min="{{ $record->starts_on->format('Y-m-d') }}" max="{{ $record->ends_on->format('Y-m-d') }}" value="{{ old('joined_on', today()->max($record->starts_on)->min($record->ends_on)->format('Y-m-d')) }}" required></label>
