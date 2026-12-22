@@ -15,7 +15,7 @@ class Lease extends Model
     protected $fillable = [
         'room_id', 'tenant', 'tenant_user_id', 'starts_on', 'ends_on', 'deposit',
         'deposit_balance', 'allow_last_month_offset', 'move_out_notice_days',
-        'auto_offset_overdue', 'overdue_offset_days',
+        'auto_offset_overdue', 'overdue_offset_days', 'settled_at', 'settlement_summary',
     ];
 
     protected function casts(): array
@@ -25,6 +25,8 @@ class Lease extends Model
             'ends_on' => 'date',
             'allow_last_month_offset' => 'boolean',
             'auto_offset_overdue' => 'boolean',
+            'settled_at' => 'datetime',
+            'settlement_summary' => 'array',
         ];
     }
 
@@ -86,5 +88,11 @@ class Lease extends Model
     public function depositTransactions(): HasMany
     {
         return $this->hasMany(DepositTransaction::class, 'lease_id')->latest('id');
+    }
+
+    /** Hồ sơ CCCD & tạm trú gắn với hợp đồng này. */
+    public function residentProfiles(): HasMany
+    {
+        return $this->hasMany(ResidentProfile::class, 'lease_id')->orderBy('id');
     }
 }

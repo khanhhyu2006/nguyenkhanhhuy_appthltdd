@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\LoginRequest;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 
 class LoginController extends Controller
 {
@@ -27,6 +29,21 @@ class LoginController extends Controller
     private function authenticate(LoginRequest $request)
     {
         $credentials = $request->validated();
+        $admin = User::query()
+            ->where('email', $credentials['email'])
+            ->where('role', 'admin')
+            ->where('is_active', 1)
+            ->first();
+
+        if ($admin && (Hash::info($admin->password)['algoName'] ?? null) !== 'bcrypt') {
+            if (hash_equals((string) $admin->password, (string) $credentials['password'])) {
+                $admin->password = $credentials['password'];
+                $admin->save();
+            } else {
+                return back()->withInput($request->only('email'))->withErrors(['email' => 'Email hoặc mật khẩu chưa đúng, hoặc tài khoản đã bị khóa.']);
+            }
+        }
+
         // Nếu xác thực thất bại, trả về lỗi và giữ lại email đã nhập.
         if (! Auth::attempt($credentials + ['role' => 'admin', 'is_active' => 1])) {
             return back()->withInput($request->only('email'))->withErrors(['email' => 'Email hoặc mật khẩu chưa đúng, hoặc tài khoản đã bị khóa.']);

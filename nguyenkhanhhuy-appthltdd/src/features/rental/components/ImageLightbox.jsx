@@ -1,6 +1,6 @@
-// Full-screen product photo viewer modal for Pass đồ and community listings.
+// Full-screen photo viewer modal with multi-image thumbnail strip for Pass đồ and repair photos.
 import { ChevronLeft, ChevronRight, X } from 'lucide-react-native';
-import { Image, Modal, Pressable, Text, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { resolveAssetUrl } from '../../../api/http-client';
 import s from '../styles';
@@ -15,7 +15,7 @@ export default function ImageLightbox({ images = [], index = 0, title = '', visi
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <SafeAreaView style={s.lightboxBackdrop}>
         <View style={s.lightboxHeader}>
-          <Text numberOfLines={1} style={s.lightboxTitle}>{title || 'Hình ảnh sản phẩm'}</Text>
+          <Text numberOfLines={1} style={s.lightboxTitle}>{title || 'Hình ảnh đính kèm'}</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Đóng xem ảnh"
@@ -31,11 +31,37 @@ export default function ImageLightbox({ images = [], index = 0, title = '', visi
             <Image
               source={{ uri }}
               resizeMode="contain"
-              accessibilityLabel={`${title || 'Ảnh sản phẩm'} (${safeIndex + 1}/${images.length})`}
+              accessibilityLabel={`${title || 'Ảnh'} (${safeIndex + 1}/${images.length})`}
               style={s.lightboxImage}
             />
           ) : null}
         </View>
+
+        {images.length > 1 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={s.lightboxThumbStrip}
+            style={{ flexGrow: 0 }}
+          >
+            {images.map((item, idx) => {
+              const thumbUri = resolveAssetUrl(typeof item === 'string' ? item : item?.url || item?.uri);
+              const selected = idx === safeIndex;
+              return (
+                <Pressable
+                  key={item?.id ?? `lb-${idx}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Chọn ảnh ${idx + 1}`}
+                  accessibilityState={{ selected }}
+                  onPress={() => onChangeIndex?.(idx)}
+                  style={[s.lightboxThumb, selected && s.lightboxThumbActive]}
+                >
+                  <Image source={{ uri: thumbUri }} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
 
         <View style={s.lightboxFooter}>
           {images.length > 1 ? (
@@ -44,7 +70,7 @@ export default function ImageLightbox({ images = [], index = 0, title = '', visi
                 accessibilityRole="button"
                 accessibilityLabel="Ảnh trước"
                 disabled={safeIndex === 0}
-                onPress={() => onChangeIndex(Math.max(0, safeIndex - 1))}
+                onPress={() => onChangeIndex?.(Math.max(0, safeIndex - 1))}
                 style={({ pressed }) => [
                   s.lightboxNavBtn,
                   safeIndex === 0 && { opacity: 0.35 },
@@ -58,7 +84,7 @@ export default function ImageLightbox({ images = [], index = 0, title = '', visi
                 accessibilityRole="button"
                 accessibilityLabel="Ảnh tiếp theo"
                 disabled={safeIndex === images.length - 1}
-                onPress={() => onChangeIndex(Math.min(images.length - 1, safeIndex + 1))}
+                onPress={() => onChangeIndex?.(Math.min(images.length - 1, safeIndex + 1))}
                 style={({ pressed }) => [
                   s.lightboxNavBtn,
                   safeIndex === images.length - 1 && { opacity: 0.35 },

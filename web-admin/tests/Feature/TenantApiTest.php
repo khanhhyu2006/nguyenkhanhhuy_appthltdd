@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -361,6 +362,48 @@ class TenantApiTest extends TestCase
             ->assertJsonPath('usage_alerts.1.current', 9)
             ->assertJsonPath('usage_alerts.1.unit', 'm³')
             ->assertJsonPath('usage_alerts.1.cost', 135000);
+    }
+
+    public function test_tenant_can_change_password_and_revoke_other_device_tokens(): void
+    {
+        Cache::flush();
+        $tenant = $this->tenant();
+        $activeToken = $tenant->createToken('phone-a', ['tenant:read', 'tenant:write'])->plainTextToken;
+        $otherDeviceToken = $tenant->createToken('phone-b', ['tenant:read', 'tenant:write'])->plainTextToken;
+
+        $this->withToken($activeToken)->postJson('/api/v1/tenant/password', [
+            'current_password' => 'wrong-password',
+            'new_password' => 'NewSecret2026',
+            'new_password_confirmation' => 'NewSecret2026',
+        ])->assertStatus(422)
+            ->assertJsonPath('message', 'Mật khẩu hiện tại không đúng.');
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($activeToken)->postJson('/api/v1/tenant/password', [
+            'current_password' => 'tenant-password',
+            'new_password' => 'NewSecret2026',
+            'new_password_confirmation' => 'NewSecret2026',
+        ])->assertOk()
+            ->assertJsonPath('message', 'Đã đổi mật khẩu thành công. Các thiết bị khác đã được đăng xuất.');
+
+        // Phiên hiện tại vẫn dùng được, token thiết bị khác đã bị thu hồi.
+        $this->app['auth']->forgetGuards();
+        $this->withToken($activeToken)->getJson('/api/v1/tenant/overview')->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($otherDeviceToken)->getJson('/api/v1/tenant/overview')->assertUnauthorized();
+
+        // Đăng nhập lại bằng mật khẩu mới thành công, mật khẩu cũ bị từ chối.
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/v1/tenant/login', [
+            'email' => $tenant->email,
+            'password' => 'tenant-password',
+        ])->assertUnauthorized();
+
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/v1/tenant/login', [
+            'email' => $tenant->email,
+            'password' => 'NewSecret2026',
+        ])->assertOk()->assertJsonStructure(['token']);
     }
 
     private function tenant(): User

@@ -1,28 +1,37 @@
 // Tenant portal sign-in screen with clear accessibility labels and password visibility toggle.
 import { Building2, Eye, EyeOff, Lock, Mail, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { ImageBackground, Pressable, Text, TextInput, View } from 'react-native';
 import s from '../styles';
 import { colors } from '../theme';
 import Action from './Action';
+
+const heroHomeImage = require('../../../../assets/images/hero-home.jpg');
 
 export default function LoginView({ email, setEmail, password, setPassword, busy, onLogin }) {
   const [showPassword, setShowPassword] = useState(false);
 
   return (
     <View style={{ gap: 16 }}>
-      <View style={[s.hero, s.homeHero]}>
-        <View style={s.heroTopRow}>
-          <View style={s.heroPill}>
-            <Building2 size={14} color={colors.white} />
-            <Text style={s.heroPillText}>Cổng cư dân Nhà Trọ</Text>
+      <ImageBackground
+        source={heroHomeImage}
+        resizeMode="cover"
+        style={s.heroImageBg}
+        imageStyle={s.heroImageInner}
+      >
+        <View style={s.heroScrim}>
+          <View style={s.heroTopRow}>
+            <View style={s.heroPill}>
+              <Building2 size={14} color={colors.white} />
+              <Text style={s.heroPillText}>Cổng cư dân Nhà Trọ</Text>
+            </View>
           </View>
+          <Text style={s.heroTitle}>Quản lý phòng trọ gọn gàng ngay trên điện thoại</Text>
+          <Text style={s.heroText}>
+            Theo dõi hóa đơn điện nước, báo hỏng nhanh, trao đổi hợp đồng và pass đồ cùng cư dân trong dãy.
+          </Text>
         </View>
-        <Text style={s.heroTitle}>Quản lý phòng trọ gọn gàng ngay trên điện thoại</Text>
-        <Text style={s.heroText}>
-          Theo dõi hóa đơn điện nước, báo hỏng nhanh, trao đổi hợp đồng và pass đồ cùng cư dân trong dãy.
-        </Text>
-      </View>
+      </ImageBackground>
 
       <View style={s.card}>
         <View style={{ gap: 4 }}>

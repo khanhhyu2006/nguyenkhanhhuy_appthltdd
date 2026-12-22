@@ -21,6 +21,8 @@ class CreateRepairRequest extends FormRequest
             'description' => ['required', 'string', 'max:1000'],
             'preferred_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
             'preferred_time_slot' => ['nullable', 'string', 'max:40'],
+            'images' => ['nullable', 'array', 'max:3'],
+            'images.*' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ];
     }
 }

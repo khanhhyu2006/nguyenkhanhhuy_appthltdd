@@ -9,17 +9,17 @@ export const tabs = [
 ];
 
 export const fees = [
-  ['rent', 'Tiền phòng', '#EBF1FF', '#1E3A8A'],
-  ['electricity_cost', 'Tiền điện', '#FEF3C7', '#92400E'],
-  ['water_cost', 'Tiền nước', '#E0F2FE', '#075985'],
-  ['service_cost', 'Phí dịch vụ', '#F3E8FF', '#6B21A8'],
+  ['rent', 'Tiền phòng', '#EFF6FF', '#1E40AF'],
+  ['electricity_cost', 'Tiền điện', '#FFFBEB', '#B45309'],
+  ['water_cost', 'Tiền nước', '#F0F9FF', '#0369A1'],
+  ['service_cost', 'Phí dịch vụ', '#ECFDF5', '#047857'],
 ];
 
 export const communityKinds = [
-  { key: 'market', label: 'Pass đồ', badge: 'Pass đồ', color: '#B45309', bg: '#FEF3C7', border: '#FDE68A' },
-  { key: 'group_buy', label: 'Gom đơn', badge: 'Gom đơn', color: '#0E7490', bg: '#E0F2FE', border: '#BAE6FD' },
-  { key: 'roommate', label: 'Tìm ở ghép', badge: 'Ở ghép', color: '#4F46E5', bg: '#EEF2FF', border: '#C7D2FE' },
-  { key: 'sublease', label: 'Sang nhượng', badge: 'Sang nhượng', color: '#0F5944', bg: '#E3F2EC', border: '#B9DDD0' },
+  { key: 'market', label: 'Pass đồ', badge: 'Pass đồ', color: '#B45309', bg: '#FFFBEB', border: '#FDE68A' },
+  { key: 'group_buy', label: 'Gom đơn', badge: 'Gom đơn', color: '#0369A1', bg: '#F0F9FF', border: '#BAE6FD' },
+  { key: 'roommate', label: 'Tìm ở ghép', badge: 'Ở ghép', color: '#1E40AF', bg: '#EFF6FF', border: '#BFDBFE' },
+  { key: 'sublease', label: 'Sang nhượng', badge: 'Sang nhượng', color: '#047857', bg: '#ECFDF5', border: '#A7F3D0' },
 ];
 
 export const communityKindMap = Object.fromEntries(communityKinds.map((item) => [item.key, item]));
@@ -34,6 +34,27 @@ export const itemConditions = [
 export const itemConditionLabels = Object.fromEntries(itemConditions.map((item) => [item.key, item.label]));
 
 export const MAX_POST_IMAGES = 4;
+export const MAX_REPAIR_IMAGES = 3;
+
+export const assetConditionLabels = {
+  new: 'Mới 100%',
+  good: 'Tốt',
+  fair: 'Trầy xước nhẹ',
+  damaged: 'Hư hỏng',
+};
+
+export const residenceStatusLabels = {
+  pending: 'Chờ khai báo',
+  declared: 'Đã khai báo',
+  expired: 'Đã hết hạn',
+};
+
+export const repairTimelineSteps = [
+  { key: 'submitted', label: 'Đã gửi' },
+  { key: 'accepted', label: 'Tiếp nhận' },
+  { key: 'scheduled', label: 'Thợ đến' },
+  { key: 'completed', label: 'Hoàn tất' },
+];
 
 export const paymentMethods = [
   { key: 'bank_transfer', label: 'Chuyển khoản QR', sub: 'Quét mã ngân hàng 24/7' },
@@ -47,7 +68,18 @@ export const paymentMethodLabels = {
   momo: 'Ví MoMo',
   vnpay: 'VNPay QR',
   zalopay: 'ZaloPay',
+  deposit_offset: 'Cấn trừ tiền cọc',
   cash: 'Tiền mặt / Chủ trọ xác nhận',
+};
+
+export const depositTransactionLabels = {
+  initial: 'Nhận cọc ban đầu',
+  last_month_offset: 'Cấn trừ tháng cuối',
+  overdue_auto_offset: 'Tự động trừ quá hạn',
+  manual_offset: 'Cấn trừ hóa đơn',
+  deduction: 'Khấu trừ thiệt hại',
+  top_up: 'Bổ sung tiền cọc',
+  refund: 'Hoàn trả cọc',
 };
 
 export const repairStatus = {

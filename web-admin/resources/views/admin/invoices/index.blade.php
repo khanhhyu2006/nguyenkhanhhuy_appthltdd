@@ -2,11 +2,83 @@
 @extends('admin.shell')
 @section('title', $titles['invoices'])
 @section('content')
-<section class="panel operation-panel"><header><h2>Phiếu thu và công nợ</h2><a class="button-link primary" href="{{ route('rentals.record.create','invoice') }}">+ Lập phiếu thu</a></header>
-<div class="table-scroll"><table class="admin-table"><thead><tr><th>Kỳ · phòng</th><th>Tiền phòng</th><th>Điện</th><th>Nước</th><th>Dịch vụ</th><th>Tổng tiền</th><th>Hạn · trạng thái</th><th>Thao tác</th></tr></thead><tbody>
-@forelse($invoices as $invoice)
-@php($payMethods = ['bank_transfer' => 'Chuyển khoản QR', 'momo' => 'Ví MoMo', 'vnpay' => 'VNPay QR', 'zalopay' => 'ZaloPay', 'deposit_offset' => 'Cấn trừ tiền cọc', 'cash' => 'Tiền mặt'])
-<tr><td><strong>{{ substr($invoice->period,0,7) }}</strong><small>{{ $leaseNames[$invoice->lease_id] }}</small></td><td>{{ number_format($invoice->rent,0,',','.') }} ₫</td><td>{{ number_format($invoice->electricity) }} kWh · {{ number_format($invoice->electricity_cost,0,',','.') }} ₫</td><td>{{ number_format($invoice->water) }} m³ · {{ number_format($invoice->water_cost,0,',','.') }} ₫</td><td>{{ number_format($invoice->service_cost,0,',','.') }} ₫@if(($invoice->deposit_offset_amount ?? 0) > 0)<small>Đã trừ cọc: -{{ number_format($invoice->deposit_offset_amount,0,',','.') }} ₫</small>@endif</td><td><strong>{{ number_format($invoice->total,0,',','.') }} ₫</strong></td><td>{{ $invoice->due_on }}<small>{{ $invoice->paid_at ? 'Đã thu'.($invoice->payment_method ? ' · '.($payMethods[$invoice->payment_method] ?? $invoice->payment_method) : '') : ($invoice->due_on<$today ? 'Quá hạn' : 'Chưa thu') }}</small>@if($invoice->payment_reference)<small>Mã GD: {{ $invoice->payment_reference }}</small>@endif</td><td><div class="table-actions"><a class="button-link" href="{{ route('rentals.record.show',['type'=>'invoice','record'=>$invoice->id]) }}">Chi tiết</a>@if(!$invoice->paid_at)<a class="button-link" href="{{ route('rentals.record.edit',['type'=>'invoice','record'=>$invoice->id]) }}">Sửa</a><a class="button-link danger-link" href="{{ route('rentals.record.delete.confirm',['type'=>'invoice','record'=>$invoice->id]) }}">Xóa</a>@endif</div></td></tr>
-@empty<tr><td colspan="8" class="empty">Chưa có phiếu thu.</td></tr>@endforelse
-</tbody></table></div></section>
+@include('admin.partials.subtabs', ['group' => 'finance'])
+<section class="panel operation-panel" data-table-filter>
+    <header>
+        <h2>Phiếu thu và công nợ</h2>
+        <div class="table-actions">
+            <a class="button-link" href="{{ route('rentals.reports.index') }}">Xuất CSV</a>
+            <a class="button-link" href="{{ route('rentals.invoices.batch') }}">+ Chốt điện nước hàng loạt</a>
+            <a class="button-link primary" href="{{ route('rentals.record.create', 'invoice') }}">+ Lập phiếu thu</a>
+        </div>
+    </header>
+    <div class="table-filter-bar">
+        <input type="search" data-filter-search placeholder="Tìm nhanh kỳ, phòng, khách thuê, mã GD...">
+        <div class="filter-pills" role="group" aria-label="Lọc trạng thái phiếu thu">
+            <button type="button" class="filter-pill is-active" data-filter-status="all">Tất cả</button>
+            <button type="button" class="filter-pill" data-filter-status="overdue">Quá hạn</button>
+            <button type="button" class="filter-pill" data-filter-status="unpaid">Chưa thu</button>
+            <button type="button" class="filter-pill" data-filter-status="paid">Đã thu</button>
+        </div>
+        <span class="muted" data-filter-count></span>
+    </div>
+    <div class="table-scroll">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>Kỳ · phòng</th>
+                    <th>Tiền phòng</th>
+                    <th>Điện</th>
+                    <th>Nước</th>
+                    <th>Dịch vụ</th>
+                    <th>Tổng tiền</th>
+                    <th>Hạn · trạng thái</th>
+                    <th>Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($invoices as $invoice)
+                    @php
+                        $payMethods = ['bank_transfer' => 'Chuyển khoản QR', 'momo' => 'Ví MoMo', 'vnpay' => 'VNPay QR', 'zalopay' => 'ZaloPay', 'deposit_offset' => 'Cấn trừ tiền cọc', 'cash' => 'Tiền mặt'];
+                        $isPaid = $invoice->paid_at !== null;
+                        $isOverdue = !$isPaid && $invoice->due_on < $today;
+                        $rowStatus = $isPaid ? 'paid' : ($isOverdue ? 'overdue' : 'unpaid');
+                    @endphp
+                    <tr data-filter-row data-status="{{ $rowStatus }}">
+                        <td><strong>{{ substr($invoice->period, 0, 7) }}</strong><small>{{ $leaseNames[$invoice->lease_id] }}</small></td>
+                        <td>{{ number_format($invoice->rent, 0, ',', '.') }} ₫</td>
+                        <td>{{ number_format($invoice->electricity) }} kWh · {{ number_format($invoice->electricity_cost, 0, ',', '.') }} ₫</td>
+                        <td>{{ number_format($invoice->water) }} m³ · {{ number_format($invoice->water_cost, 0, ',', '.') }} ₫</td>
+                        <td>
+                            {{ number_format($invoice->service_cost, 0, ',', '.') }} ₫
+                            @if(($invoice->deposit_offset_amount ?? 0) > 0)
+                                <small>Đã trừ cọc: -{{ number_format($invoice->deposit_offset_amount, 0, ',', '.') }} ₫</small>
+                            @endif
+                        </td>
+                        <td><strong>{{ number_format($invoice->total, 0, ',', '.') }} ₫</strong></td>
+                        <td>
+                            <span @class(['badge', 'active' => $isPaid, 'attention' => $isOverdue])>
+                                {{ $isPaid ? 'Đã thu' : ($isOverdue ? 'Quá hạn' : 'Chưa thu') }}
+                            </span>
+                            <small>Hạn: {{ $invoice->due_on }}@if($isPaid && $invoice->payment_method) · {{ $payMethods[$invoice->payment_method] ?? $invoice->payment_method }}@endif</small>
+                            @if($invoice->payment_reference)<small>Mã GD: {{ $invoice->payment_reference }}</small>@endif
+                        </td>
+                        <td>
+                            <div class="table-actions">
+                                <a class="button-link" href="{{ route('rentals.record.show', ['type' => 'invoice', 'record' => $invoice->id]) }}">Chi tiết</a>
+                                <a class="button-link" href="{{ route('rentals.invoice.print', $invoice->id) }}" target="_blank" rel="noopener">In phiếu</a>
+                                @if(!$isPaid)
+                                    <a class="button-link" href="{{ route('rentals.record.edit', ['type' => 'invoice', 'record' => $invoice->id]) }}">Sửa</a>
+                                    <a class="button-link danger-link" href="{{ route('rentals.record.delete.confirm', ['type' => 'invoice', 'record' => $invoice->id]) }}">Xóa</a>
+                                @endif
+                            </div>
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="8" class="empty">Chưa có phiếu thu.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+</section>
 @endsection

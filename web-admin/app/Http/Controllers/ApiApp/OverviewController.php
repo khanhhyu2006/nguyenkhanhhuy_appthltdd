@@ -4,6 +4,8 @@ namespace App\Http\Controllers\ApiApp;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiApp\TenantOverviewResource;
+use App\Models\Announcement;
+use App\Models\CommunityPostComment;
 use App\Models\Lease;
 use App\Models\LeaseRequest as LeaseRequestModel;
 use App\Models\Repair;
@@ -25,7 +27,7 @@ class OverviewController extends Controller
         $leaseIds = Lease::query()->accessibleToTenant($user->id)->pluck('id')->all();
         $this->depositLedger->processOverdueOffsetsForLeaseIds($leaseIds);
 
-        $leases = Lease::query()->with(['room', 'tenantUser', 'members.user'])->accessibleToTenant($user->id)
+        $leases = Lease::query()->with(['room.assets', 'tenantUser', 'members.user', 'residentProfiles'])->accessibleToTenant($user->id)
             ->orderByDesc('starts_on')->get();
 
         $invoiceQuery = DB::table('rental_invoices')->whereIn('lease_id', $leases->pluck('id'))
@@ -37,7 +39,7 @@ class OverviewController extends Controller
         $alerts = (clone $invoiceQuery)->whereNull('paid_at')
             ->where('due_on', '<=', today()->addDays(7)->toDateString())->orderBy('due_on')->limit(50)->get();
 
-        $repairs = Repair::query()->where('tenant_id', $user->id)->whereIn('lease_id', $leases->pluck('id'))
+        $repairs = Repair::query()->with('images')->where('tenant_id', $user->id)->whereIn('lease_id', $leases->pluck('id'))
             ->latest('id')->limit(50)->get();
         $leaseRequests = LeaseRequestModel::query()->where('tenant_id', $user->id)->whereIn('lease_id', $leases->pluck('id'))
             ->latest('id')->limit(30)->get();
@@ -49,6 +51,7 @@ class OverviewController extends Controller
             ->latest('t.id')->limit(50)->get();
         $usageAlerts = $this->usageAlerts($invoiceQuery, $latest);
         [$communityPosts, $parcelRequests] = $this->communityFeeds($user->id);
+        $announcements = $this->buildingAnnouncements($leases);
 
         $overview = [
             'name' => $user->full_name,
@@ -62,6 +65,7 @@ class OverviewController extends Controller
             'lease_requests' => $leaseRequests,
             'deposit_transactions' => $depositTransactions,
             'usage_alerts' => $usageAlerts,
+            'announcements' => $announcements,
             'community_posts' => $communityPosts,
             'parcel_requests' => $parcelRequests,
         ];
@@ -142,6 +146,7 @@ class OverviewController extends Controller
                 ->map(function ($post) {
                     $post->joined_by_me = $post->joined_membership_id !== null;
                     $post->images = [];
+                    $post->comments = [];
 
                     return $post;
                 });
@@ -156,20 +161,69 @@ class OverviewController extends Controller
 
         $uniquePosts = $communityPosts->unique('id')->values();
         if ($uniquePosts->isNotEmpty()) {
+            $postIds = $uniquePosts->pluck('id');
             $imagesByPost = DB::table('rental_community_post_images')
-                ->whereIn('post_id', $uniquePosts->pluck('id'))
+                ->whereIn('post_id', $postIds)
                 ->orderBy('sort_order')
                 ->orderBy('id')
                 ->get(['id', 'post_id', 'token', 'mime_type'])
                 ->groupBy('post_id');
 
-            $uniquePosts = $uniquePosts->map(function ($post) use ($imagesByPost) {
+            $commentsByPost = CommunityPostComment::query()
+                ->join('users', 'users.id', '=', 'rental_community_post_comments.user_id')
+                ->whereIn('rental_community_post_comments.post_id', $postIds)
+                ->orderBy('rental_community_post_comments.id')
+                ->get([
+                    'rental_community_post_comments.id',
+                    'rental_community_post_comments.post_id',
+                    'rental_community_post_comments.user_id',
+                    'rental_community_post_comments.body',
+                    'rental_community_post_comments.created_at',
+                    'users.full_name as author_name',
+                ])
+                ->groupBy('post_id');
+
+            $uniquePosts = $uniquePosts->map(function ($post) use ($imagesByPost, $commentsByPost) {
                 $post->images = $imagesByPost->get($post->id, collect())->values()->all();
+                $post->comments = $commentsByPost->get($post->id, collect())->values()->all();
 
                 return $post;
             });
         }
 
         return [$uniquePosts, $parcelRequests->unique('id')->values()];
+    }
+
+    /** Lấy danh sách thông báo chung từ chủ trọ khớp với dãy trọ đang thuê của người dùng. */
+    private function buildingAnnouncements(Collection $leases): Collection
+    {
+        $today = today()->toDateString();
+        $groups = $leases
+            ->filter(fn (Lease $lease): bool => $lease->settled_at === null && $lease->starts_on->toDateString() <= $today && $lease->ends_on->toDateString() >= $today && $lease->room !== null)
+            ->map(fn (Lease $lease): object => (object) [
+                'owner_id' => (int) $lease->room->owner_id,
+                'building' => $lease->room->building,
+            ])
+            ->unique(fn (object $item): string => $item->owner_id.'|'.$item->building);
+
+        if ($groups->isEmpty()) {
+            return collect();
+        }
+
+        return Announcement::query()
+            ->where(function ($outer) use ($groups): void {
+                foreach ($groups as $group) {
+                    $outer->orWhere(function ($inner) use ($group): void {
+                        $inner->where('owner_id', $group->owner_id)
+                            ->where(function ($scope) use ($group): void {
+                                $scope->whereNull('building')->orWhere('building', $group->building);
+                            });
+                    });
+                }
+            })
+            ->orderByDesc('is_pinned')
+            ->latest('id')
+            ->limit(20)
+            ->get(['id', 'building', 'title', 'body', 'priority', 'is_pinned', 'created_at']);
     }
 }

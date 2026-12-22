@@ -214,12 +214,52 @@ class RentalDemoSeeder extends Seeder
     private function lease(int $roomId, ?int $tenantId, string $tenantName, $startsOn, $endsOn, int $deposit): int
     {
         $match = ['room_id' => $roomId, 'starts_on' => $startsOn->toDateString()];
-        DB::table('rental_leases')->updateOrInsert($match, [
-            'tenant' => $tenantName, 'starts_on' => $startsOn->toDateString(), 'ends_on' => $endsOn->toDateString(),
-            'deposit' => $deposit, 'tenant_user_id' => $tenantId, 'updated_at' => now(), 'created_at' => now(),
-        ]);
+        $existing = DB::table('rental_leases')->where($match)->first();
+        $leaseId = null;
 
-        return (int) DB::table('rental_leases')->where($match)->value('id');
+        if (! $existing) {
+            $leaseId = (int) DB::table('rental_leases')->insertGetId([
+                'room_id' => $roomId,
+                'tenant' => $tenantName,
+                'starts_on' => $startsOn->toDateString(),
+                'ends_on' => $endsOn->toDateString(),
+                'deposit' => $deposit,
+                'deposit_balance' => $deposit,
+                'tenant_user_id' => $tenantId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        } else {
+            $leaseId = (int) $existing->id;
+            $hasTransactions = DB::table('rental_deposit_transactions')->where('lease_id', $leaseId)->exists();
+            $updates = [
+                'tenant' => $tenantName,
+                'ends_on' => $endsOn->toDateString(),
+                'deposit' => $deposit,
+                'tenant_user_id' => $tenantId,
+                'updated_at' => now(),
+            ];
+            if ((int) ($existing->deposit_balance ?? 0) === 0 && ! $hasTransactions) {
+                $updates['deposit_balance'] = $deposit;
+            }
+            DB::table('rental_leases')->where('id', $leaseId)->update($updates);
+        }
+
+        if ($deposit > 0 && ! DB::table('rental_deposit_transactions')->where('lease_id', $leaseId)->where('type', 'initial')->exists()) {
+            DB::table('rental_deposit_transactions')->insert([
+                'lease_id' => $leaseId,
+                'invoice_id' => null,
+                'actor_id' => null,
+                'type' => 'initial',
+                'amount' => $deposit,
+                'balance_after' => $deposit,
+                'reason' => 'Nhận tiền cọc ban đầu theo hợp đồng thuê.',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        return $leaseId;
     }
 
     /** Tạo nhiều kỳ hóa đơn mẫu, gồm kỳ đã trả và kỳ hiện tại chưa trả. */

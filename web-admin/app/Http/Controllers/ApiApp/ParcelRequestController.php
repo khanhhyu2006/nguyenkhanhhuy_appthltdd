@@ -68,4 +68,22 @@ class ParcelRequestController extends Controller
 
         return ['message' => 'Đã đóng yêu cầu nhận đồ.'];
     }
+
+    /** Cho tác giả hủy lời nhờ nhận hộ khi chưa có hàng xóm nào nhận. */
+    public function cancel(Request $request, int $parcel): array
+    {
+        $user = $request->user();
+        DB::transaction(function () use ($user, $parcel): void {
+            $record = ParcelRequestModel::query()
+                ->where('author_id', $user->id)
+                ->where('status', 'open')
+                ->lockForUpdate()
+                ->find($parcel);
+            abort_unless($record, 404, 'Không thể hủy lời nhờ này.');
+            $record->status = 'cancelled';
+            $record->save();
+        });
+
+        return ['message' => 'Đã hủy lời nhờ nhận hộ đồ.'];
+    }
 }

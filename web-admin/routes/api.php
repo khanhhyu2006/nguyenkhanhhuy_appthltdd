@@ -12,11 +12,23 @@ use App\Http\Controllers\ApiApp\RepairController;
 use App\Http\Middleware\ApiApp\EnsureTenantAccess;
 use Illuminate\Support\Facades\Route;
 
-// Public token-scoped endpoint to display uploaded community product photos inside app & admin.
+// Public token-scoped endpoints to display uploaded community & repair photos inside app & admin.
 Route::get('/v1/community-images/{token}', [CommunityPostController::class, 'showImage'])
     ->where('token', '[A-Za-z0-9]+')
     ->middleware('throttle:180,1')
     ->name('api.v1.community-images.show');
+Route::get('/v1/repair-images/{token}', [RepairController::class, 'showImage'])
+    ->where('token', '[A-Za-z0-9]+')
+    ->middleware('throttle:180,1')
+    ->name('api.v1.repair-images.show');
+
+// MoMo Payment Gateway callbacks (IPN server-to-server & redirect return page).
+Route::post('/v1/payments/momo/ipn', [InvoicePaymentController::class, 'momoIpn'])
+    ->middleware('throttle:60,1')
+    ->name('api.v1.payments.momo.ipn');
+Route::get('/v1/payments/momo/return', [InvoicePaymentController::class, 'momoReturn'])
+    ->middleware('throttle:60,1')
+    ->name('api.v1.payments.momo.return');
 
 // Versioned tenant API. Login issues a Sanctum token for tenant app access.
 Route::prefix('v1/tenant')->name('api.v1.tenant.')->group(function (): void {
@@ -31,10 +43,16 @@ Route::prefix('v1/tenant')->name('api.v1.tenant.')->group(function (): void {
         Route::middleware('abilities:tenant:write')->group(function (): void {
             // Session lifecycle.
             Route::post('/logout', [AuthController::class, 'logout'])->name('auth.logout');
+            Route::post('/password', [AuthController::class, 'changePassword'])
+                ->middleware('throttle:6,1')->name('auth.password');
 
-            // Tenant support: in-app rent payment, maintenance reports, and lease renewal / move-out requests.
+            // Tenant support: in-app rent payment (manual & MoMo Gateway v2), maintenance reports, and lease requests.
             Route::post('/invoices/{invoice}/pay', [InvoicePaymentController::class, 'pay'])
                 ->middleware('throttle:10,1')->whereNumber('invoice')->name('invoices.pay');
+            Route::post('/invoices/{invoice}/momo/create', [InvoicePaymentController::class, 'createMomo'])
+                ->middleware('throttle:10,1')->whereNumber('invoice')->name('invoices.momo.create');
+            Route::post('/invoices/{invoice}/momo/query', [InvoicePaymentController::class, 'queryMomo'])
+                ->middleware('throttle:15,1')->whereNumber('invoice')->name('invoices.momo.query');
             Route::post('/repairs', [RepairController::class, 'store'])
                 ->middleware('throttle:10,1')->name('repairs.store');
             Route::post('/lease-requests', [LeaseRequestController::class, 'store'])
@@ -48,6 +66,8 @@ Route::prefix('v1/tenant')->name('api.v1.tenant.')->group(function (): void {
                     ->middleware('throttle:10,1')->whereNumber('parcel')->name('claim');
                 Route::post('/{parcel}/complete', [ParcelRequestController::class, 'complete'])
                     ->middleware('throttle:10,1')->whereNumber('parcel')->name('complete');
+                Route::post('/{parcel}/cancel', [ParcelRequestController::class, 'cancel'])
+                    ->middleware('throttle:10,1')->whereNumber('parcel')->name('cancel');
             });
 
             // Community: group-buy, marketplace, roommate, and sublease posts.
@@ -58,6 +78,8 @@ Route::prefix('v1/tenant')->name('api.v1.tenant.')->group(function (): void {
                     ->middleware('throttle:10,1')->whereNumber('post')->name('join');
                 Route::post('/{post}/close', [CommunityPostController::class, 'close'])
                     ->middleware('throttle:10,1')->whereNumber('post')->name('close');
+                Route::post('/{post}/comments', [CommunityPostController::class, 'comment'])
+                    ->middleware('throttle:20,1')->whereNumber('post')->name('comments.store');
             });
         });
     });

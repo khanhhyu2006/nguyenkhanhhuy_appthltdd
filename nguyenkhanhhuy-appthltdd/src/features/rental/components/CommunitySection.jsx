@@ -7,8 +7,10 @@ import {
   ChevronUp,
   Image as ImageIcon,
   ImagePlus,
+  MessageSquare,
   PackageCheck,
   Search,
+  Send,
   ShoppingBag,
   Sparkles,
   Tag,
@@ -16,7 +18,7 @@ import {
   X,
 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Image, ImageBackground, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { resolveAssetUrl } from '../../../api/http-client';
 import {
   communityKindMap,
@@ -30,6 +32,9 @@ import { colors } from '../theme';
 import { date, money } from '../utils';
 import Action from './Action';
 import ImageLightbox from './ImageLightbox';
+
+const heroCommunityImage = require('../../../../assets/images/hero-community.jpg');
+const passPlaceholderImage = require('../../../../assets/images/pass-placeholder.jpg');
 
 const FILTER_OPTIONS = [
   { key: 'all', label: 'Tất cả' },
@@ -67,14 +72,35 @@ export default function CommunitySection({
   onCreatePost,
   onJoinPost,
   onClosePost,
+  onCommentPost,
   onCreateParcel,
   onClaimParcel,
   onCompleteParcel,
+  onCancelParcel,
   onError,
 }) {
   const [activeFilter, setActiveFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [lightbox, setLightbox] = useState({ visible: false, images: [], index: 0, title: '' });
+  const [openComments, setOpenComments] = useState({});
+  const [commentDrafts, setCommentDrafts] = useState({});
+
+  function toggleComments(postId) {
+    setOpenComments((prev) => ({ ...prev, [postId]: !prev[postId] }));
+  }
+
+  async function submitComment(post) {
+    const text = (commentDrafts[post.id] || '').trim();
+    if (text.length < 2) {
+      onError?.('Vui lòng nhập bình luận ít nhất 2 ký tự.');
+      return;
+    }
+    const ok = await onCommentPost?.(post, text);
+    if (ok) {
+      setCommentDrafts((prev) => ({ ...prev, [post.id]: '' }));
+      setOpenComments((prev) => ({ ...prev, [post.id]: true }));
+    }
+  }
 
   const posts = useMemo(() => data?.community_posts ?? [], [data?.community_posts]);
   const parcels = useMemo(() => data?.parcel_requests ?? [], [data?.parcel_requests]);
@@ -187,45 +213,52 @@ export default function CommunitySection({
 
   return (
     <>
-      <View style={[s.hero, s.communityHero]}>
-        <View style={s.heroTopRow}>
-          <View style={s.heroPill}>
-            <UsersRound size={14} color={colors.white} />
-            <Text style={s.heroPillText}>
-              {communityLease ? `${communityLease.building} · ${communityLease.code}` : 'Cộng đồng dãy trọ'}
-            </Text>
+      <ImageBackground
+        source={heroCommunityImage}
+        resizeMode="cover"
+        style={s.heroImageBg}
+        imageStyle={s.heroImageInner}
+      >
+        <View style={s.heroScrimCommunity}>
+          <View style={s.heroTopRow}>
+            <View style={s.heroPill}>
+              <UsersRound size={14} color={colors.white} />
+              <Text style={s.heroPillText}>
+                {communityLease ? `${communityLease.building} · ${communityLease.code}` : 'Cộng đồng dãy trọ'}
+              </Text>
+            </View>
+            <View style={s.heroPill}>
+              <ShoppingBag size={14} color={colors.white} />
+              <Text style={s.heroPillText}>{marketCount} món đang pass</Text>
+            </View>
           </View>
-          <View style={s.heroPill}>
-            <ShoppingBag size={14} color={colors.white} />
-            <Text style={s.heroPillText}>{marketCount} món đang pass</Text>
-          </View>
+          <Text style={s.heroTitle}>Pass đồ & kết nối cư dân cùng dãy</Text>
+          <Text style={s.heroText}>
+            Chia sẻ món đồ không còn dùng, gom đơn tiện lợi và nhờ hàng xóm nhận hộ. Không đăng số điện thoại hay thông tin thanh toán công khai.
+          </Text>
+          {communityLease ? (
+            <View style={[s.grid, { marginTop: 4 }]}>
+              <Action
+                label="Đăng pass đồ"
+                variant="amber"
+                icon={ShoppingBag}
+                onPress={openPassComposer}
+                style={{ flex: 1 }}
+              />
+              <Action
+                label="Nhờ nhận hộ"
+                variant="soft"
+                icon={PackageCheck}
+                onPress={() => {
+                  setComposerOpen(false);
+                  setParcelComposerOpen((open) => !open);
+                }}
+                style={{ flex: 1 }}
+              />
+            </View>
+          ) : null}
         </View>
-        <Text style={s.heroTitle}>Pass đồ & kết nối cư dân cùng dãy</Text>
-        <Text style={s.heroText}>
-          Chia sẻ món đồ không còn dùng, gom đơn tiện lợi và nhờ hàng xóm nhận hộ. Không đăng số điện thoại hay thông tin thanh toán công khai.
-        </Text>
-        {communityLease ? (
-          <View style={[s.grid, { marginTop: 4 }]}>
-            <Action
-              label="Đăng pass đồ"
-              variant="amber"
-              icon={ShoppingBag}
-              onPress={openPassComposer}
-              style={{ flex: 1 }}
-            />
-            <Action
-              label="Nhờ nhận hộ"
-              variant="soft"
-              icon={PackageCheck}
-              onPress={() => {
-                setComposerOpen(false);
-                setParcelComposerOpen((open) => !open);
-              }}
-              style={{ flex: 1 }}
-            />
-          </View>
-        ) : null}
-      </View>
+      </ImageBackground>
 
       {!activeLeases.length ? (
         <View style={s.notice}>
@@ -595,7 +628,9 @@ export default function CommunitySection({
                     ? { label: 'Đang tìm người nhận', bg: colors.tealSoft, border: colors.tealBorder, color: colors.tealDark }
                     : isClaimed
                       ? { label: 'Đã có người nhận hộ', bg: colors.amberSoft, border: colors.amberBorder, color: colors.amberDark }
-                      : { label: 'Đã giao đồ', bg: colors.successSoft, border: '#86EFAC', color: colors.success };
+                      : parcel.status === 'cancelled'
+                        ? { label: 'Đã hủy', bg: colors.surfaceMuted, border: colors.border, color: colors.inkMuted }
+                        : { label: 'Đã giao đồ', bg: colors.successSoft, border: '#86EFAC', color: colors.success };
                 return (
                   <View key={`parcel-${parcel.id}`} style={[s.card, s.parcelCard]}>
                     <View style={s.line}>
@@ -614,6 +649,9 @@ export default function CommunitySection({
                     </Text>
                     {parcel.status === 'open' && !isMine ? (
                       <Action label="Mình nhận hộ" size="sm" icon={PackageCheck} disabled={busy} onPress={() => onClaimParcel(parcel)} />
+                    ) : null}
+                    {parcel.status === 'open' && isMine ? (
+                      <Action label="Hủy lời nhờ" variant="outline" size="sm" icon={X} disabled={busy} onPress={() => onCancelParcel?.(parcel)} />
                     ) : null}
                     {isClaimed && (isMine || parcel.helper_id === data.user_id) ? (
                       <Action label="Xác nhận đã giao đồ" variant="soft" size="sm" icon={CheckCircle2} disabled={busy} onPress={() => onCompleteParcel(parcel)} />
@@ -725,6 +763,10 @@ export default function CommunitySection({
                             </Pressable>
                           ))}
                         </ScrollView>
+                      ) : isMarket ? (
+                        <View style={[s.feedHeroImageWrap, { height: 150 }]}>
+                          <Image source={passPlaceholderImage} resizeMode="cover" style={s.feedImage} />
+                        </View>
                       ) : null}
 
                       {/* Title & Price */}
@@ -794,6 +836,89 @@ export default function CommunitySection({
                           disabled={busy}
                           onPress={() => onClosePost(post)}
                         />
+                      ) : null}
+
+                      {/* Collapsible Direct Comments Thread */}
+                      {post.status === 'active' || (post.comments ?? []).length > 0 ? (
+                        <View style={{ gap: 8, marginTop: 2 }}>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityState={{ expanded: Boolean(openComments[post.id]) }}
+                            onPress={() => toggleComments(post.id)}
+                            style={[s.chip, { alignSelf: 'flex-start', minHeight: 36, paddingHorizontal: 12, paddingVertical: 6 }]}
+                          >
+                            <MessageSquare size={14} color={colors.primary} />
+                            <Text style={[s.caption, { color: colors.primary, fontWeight: '700' }]}>
+                              Bình luận ({(post.comments ?? []).length})
+                            </Text>
+                            {openComments[post.id] ? (
+                              <ChevronUp size={14} color={colors.primary} />
+                            ) : (
+                              <ChevronDown size={14} color={colors.primary} />
+                            )}
+                          </Pressable>
+
+                          {openComments[post.id] ? (
+                            <View style={[s.cardMuted, { gap: 8 }]}>
+                              {(post.comments ?? []).length ? (
+                                (post.comments ?? []).map((comment) => {
+                                  const isMyComment = comment.author_id === data.user_id;
+                                  return (
+                                    <View
+                                      key={`cmt-${comment.id}`}
+                                      style={{
+                                        gap: 2,
+                                        paddingBottom: 6,
+                                        borderBottomWidth: 1,
+                                        borderBottomColor: colors.border,
+                                      }}
+                                    >
+                                      <View style={s.line}>
+                                        <Text style={s.fieldLabel}>
+                                          {isMyComment ? 'Bạn' : comment.author_name || 'Cư dân'}
+                                        </Text>
+                                        <Text style={s.caption}>{date(comment.created_at)}</Text>
+                                      </View>
+                                      <Text style={s.bodyText}>{comment.body}</Text>
+                                    </View>
+                                  );
+                                })
+                              ) : (
+                                <Text style={s.caption}>Chưa có bình luận. Hãy hỏi người đăng nếu bạn cần thêm thông tin.</Text>
+                              )}
+
+                              {post.status === 'active' ? (
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                  <TextInput
+                                    style={[s.input, { flex: 1, minHeight: 40, paddingVertical: 8 }]}
+                                    accessibilityLabel={`Bình luận cho ${post.title}`}
+                                    placeholder="Hỏi thêm về món đồ hoặc giờ nhận..."
+                                    placeholderTextColor={colors.inkMuted}
+                                    maxLength={500}
+                                    value={commentDrafts[post.id] ?? ''}
+                                    onChangeText={(value) =>
+                                      setCommentDrafts((prev) => ({ ...prev, [post.id]: value }))
+                                    }
+                                  />
+                                  <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Gửi bình luận"
+                                    disabled={busy || (commentDrafts[post.id] ?? '').trim().length < 2}
+                                    onPress={() => submitComment(post)}
+                                    style={[
+                                      s.chip,
+                                      s.chipActive,
+                                      { minHeight: 40, paddingHorizontal: 14 },
+                                      (busy || (commentDrafts[post.id] ?? '').trim().length < 2) && { opacity: 0.5 },
+                                    ]}
+                                  >
+                                    <Send size={15} color={colors.white} />
+                                  </Pressable>
+                                </View>
+                              ) : null}
+                            </View>
+                          ) : null}
+                        </View>
                       ) : null}
                     </View>
                   );

@@ -28,13 +28,43 @@ class LeaseResource extends JsonResource
                 ->values())->resolve($request),
             'building' => $this->building ?? $this->room?->building,
             'code' => $this->code ?? $this->room?->code,
+            'rent' => (int) ($this->room?->rent ?? 0),
+            'electricity_rate' => (int) ($this->room?->electricity_rate ?? 0),
+            'water_rate' => (int) ($this->room?->water_rate ?? 0),
             'wifi_name' => $this->wifi_name ?? $this->room?->wifi_name,
             'wifi_password' => $this->wifi_password ?? $this->room?->wifi_password,
             'emergency_contact_name' => $this->emergency_contact_name ?? $this->room?->emergency_contact_name,
             'emergency_phone' => $this->emergency_phone ?? $this->room?->emergency_phone,
             'fire_safety_notes' => $this->fire_safety_notes ?? $this->room?->fire_safety_notes,
             'house_rules' => $this->house_rules ?? $this->room?->house_rules,
+            'assets' => collect($this->room?->assets ?? [])->map(fn ($asset): array => [
+                'id' => $asset->id,
+                'name' => $asset->name,
+                'quantity' => (int) $asset->quantity,
+                'condition' => $asset->condition,
+                'estimated_value' => (int) $asset->estimated_value,
+                'note' => $asset->note,
+            ])->values()->all(),
+            'resident_profiles' => collect($this->residentProfiles ?? [])->map(fn ($profile): array => [
+                'id' => $profile->id,
+                'full_name' => $profile->full_name,
+                'role_type' => $profile->role_type,
+                'cccd_masked' => $this->maskCccd((string) $profile->cccd_number),
+                'residence_status' => $profile->residence_status,
+                'residence_expires_on' => $this->dateValue($profile->residence_expires_on),
+            ])->values()->all(),
         ];
+    }
+
+    /** Ẩn bớt ký tự giữa của số CCCD, giữ 4 số cuối để người thuê tự đối chiếu an toàn. */
+    private function maskCccd(string $number): string
+    {
+        $clean = trim($number);
+        if (strlen($clean) <= 4) {
+            return $clean;
+        }
+
+        return str_repeat('*', max(4, strlen($clean) - 4)).substr($clean, -4);
     }
 
     /** Giữ ngày ở dạng YYYY-MM-DD như hợp đồng lưu trong database. */

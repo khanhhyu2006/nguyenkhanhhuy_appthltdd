@@ -5,7 +5,7 @@
 @endphp
 <h3>{{ $record ? 'Thông tin hợp đồng' : 'Tạo hợp đồng mới' }}</h3>
         <form class="fields editor" method="post" action="{{ $record ? route('rentals.lease.update', $record->id) : route('rentals.lease') }}">@csrf @if($record) @method('PUT') @endif
-            <label>Phòng<select name="room_id" required>@foreach($rooms as $room)<option value="{{ $room->id }}" @selected(old('room_id', $record?->room_id) == $room->id)>{{ $roomLabel($room) }}</option>@endforeach</select></label><label>Người đứng tên<input name="tenant" value="{{ old('tenant', $record?->tenant) }}" maxlength="150" required></label>
+            <label>Phòng<select name="room_id" required>@foreach($rooms as $room)<option value="{{ $room->id }}" @selected(old('room_id', $record?->room_id ?? request()->query('room_id')) == $room->id)>{{ $roomLabel($room) }}</option>@endforeach</select></label><label>Người đứng tên<input name="tenant" value="{{ old('tenant', $record?->tenant) }}" maxlength="150" required></label>
             <label>Bắt đầu<input type="date" name="starts_on" value="{{ old('starts_on', $record?->starts_on?->format('Y-m-d')) }}" required></label><label>Kết thúc<input type="date" name="ends_on" value="{{ old('ends_on', $record?->ends_on?->format('Y-m-d')) }}" required></label><label>Tiền cọc (₫)<input type="number" name="deposit" value="{{ old('deposit', $record?->deposit ?? 0) }}" min="0" required></label>
             <div class="wide invoice-preview">
                 <h4>Quy tắc quản lý &amp; cấn trừ tiền cọc linh hoạt</h4>

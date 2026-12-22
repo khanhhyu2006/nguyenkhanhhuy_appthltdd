@@ -1,15 +1,37 @@
-// Notices & Repairs screen: lease reminders, consumption spike alerts, repair submission with appointment time, and due invoices.
-import { AlertTriangle, BellRing, CalendarClock, Clock, CreditCard, Droplets, TrendingUp, Wrench, Zap } from 'lucide-react-native';
-import { Pressable, Text, TextInput, View } from 'react-native';
-import { repairStatus, repairTimeSlots } from '../config';
+// Notices & Repairs screen: building announcements, lease & consumption alerts, repair submission with photos & 4-step timeline.
+import {
+  AlertTriangle,
+  BellRing,
+  CalendarClock,
+  Camera,
+  CheckCircle2,
+  Clock,
+  Image as ImageIcon,
+  ImagePlus,
+  Megaphone,
+  Pin,
+  TrendingUp,
+  Wrench,
+  X,
+} from 'lucide-react-native';
+import { useState } from 'react';
+import { Image, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { resolveAssetUrl } from '../../../api/http-client';
+import {
+  MAX_REPAIR_IMAGES,
+  repairStatus,
+  repairTimeSlots,
+  repairTimelineSteps,
+} from '../config';
+import { captureCameraImage, pickLibraryImages } from '../image-picker';
 import s from '../styles';
 import { colors } from '../theme';
-import { date, money, offsetDate, status } from '../utils';
+import { date, money, offsetDate } from '../utils';
 import Action from './Action';
+import ImageLightbox from './ImageLightbox';
 
 export default function NoticesSection({
   data,
-  latest,
   endingSoon,
   alerts,
   activeLeases,
@@ -23,60 +45,123 @@ export default function NoticesSection({
   setRepairPreferredDate,
   repairPreferredTimeSlot,
   setRepairPreferredTimeSlot,
+  repairImages,
+  setRepairImages,
   busy,
-  room,
   onCreateRepair,
   onOpenFinance,
-  onPayInvoice,
+  onOpenProfile,
+  onError,
 }) {
+  const [lightbox, setLightbox] = useState({ visible: false, images: [], index: 0, title: '' });
   const quickDates = [
     { label: 'Hôm nay', value: data?.today || offsetDate(0) },
     { label: 'Ngày mai', value: offsetDate(1) },
     { label: 'Ngày kia', value: offsetDate(2) },
   ];
   const dateValid = !repairPreferredDate.trim() || /^\d{4}-\d{2}-\d{2}$/.test(repairPreferredDate.trim());
+  const announcements = data.announcements ?? [];
+  const repairPicked = repairImages ?? [];
+  const remainingRepairSlots = Math.max(0, MAX_REPAIR_IMAGES - repairPicked.length);
+  const alertsTotal = alerts.reduce((sum, item) => sum + Number(item.total || 0), 0);
+  const overdueCount = alerts.filter((item) => item.due_on < data.today).length;
+
+  async function handlePickRepairImages() {
+    const incoming = await pickLibraryImages({
+      remainingSlots: remainingRepairSlots,
+      maxCount: MAX_REPAIR_IMAGES,
+      onError,
+    });
+    if (incoming.length) {
+      setRepairImages((current) => [...current, ...incoming].slice(0, MAX_REPAIR_IMAGES));
+    }
+  }
+
+  async function handleTakeRepairPhoto() {
+    const shot = await captureCameraImage({
+      remainingSlots: remainingRepairSlots,
+      maxCount: MAX_REPAIR_IMAGES,
+      onError,
+    });
+    if (shot) {
+      setRepairImages((current) => [...current, shot].slice(0, MAX_REPAIR_IMAGES));
+    }
+  }
 
   return (
     <>
+      <View style={s.noticesHero}>
+        <View style={s.heroTopRow}>
+          <View style={s.heroPill}>
+            <BellRing size={14} color={colors.white} />
+            <Text style={s.heroPillText}>Trung tâm Thông báo &amp; Hỗ trợ</Text>
+          </View>
+          <View style={s.heroPill}>
+            <Text style={s.heroPillText}>{(data.repairs ?? []).filter((r) => r.status !== 'completed').length} sửa chữa đang xử lý</Text>
+          </View>
+        </View>
+        <Text style={[s.heroTitle, { fontSize: 21, lineHeight: 27 }]}>Theo dõi thông báo, hóa đơn đến hạn &amp; báo hỏng</Text>
+        <Text style={[s.heroText, { color: '#FFE4E6' }]}>
+          {announcements.length} thông báo từ chủ trọ · {alerts.length} hóa đơn cần chú ý
+        </Text>
+      </View>
+
+      {announcements.length ? (
+        <View style={{ gap: 10 }}>
+          {announcements.map((item) => {
+            const isUrgent = item.priority === 'urgent';
+            const isImportant = item.priority === 'important';
+            const borderColor = isUrgent ? colors.danger : isImportant ? colors.amber : colors.primary;
+            return (
+              <View key={`ann-${item.id}`} style={[s.card, { borderLeftWidth: 4, borderLeftColor: borderColor }]}>
+                <View style={s.line}>
+                  <View style={s.inlineHeading}>
+                    <Megaphone size={17} color={borderColor} />
+                    <Text style={[s.caption, { color: borderColor }]}>
+                      {item.building ? `Thông báo ${item.building}` : 'Thông báo toàn khu trọ'}
+                      {isUrgent ? ' · Khẩn' : isImportant ? ' · Quan trọng' : ''}
+                    </Text>
+                  </View>
+                  {item.is_pinned ? (
+                    <View style={s.inlineHeading}>
+                      <Pin size={13} color={colors.amberDark} />
+                      <Text style={[s.caption, { color: colors.amberDark }]}>Đã ghim</Text>
+                    </View>
+                  ) : null}
+                </View>
+                <Text style={s.heading}>{item.title}</Text>
+                <Text style={s.bodyText}>{item.body}</Text>
+                {item.created_at ? <Text style={s.caption}>Đăng ngày {date(item.created_at)}</Text> : null}
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+
       {endingSoon.map((lease) => (
         <View key={lease.id} style={s.notice}>
           <View style={s.inlineHeading}>
             <CalendarClock size={18} color={colors.amberDark} />
             <Text style={[s.heading, { color: colors.amberDark }]}>Phòng {lease.code} sắp hết hợp đồng</Text>
           </View>
-          <Text style={s.muted}>Ngày kết thúc dự kiến: {date(lease.ends_on)}. Bạn có thể gửi đề nghị gia hạn ở mục Cá nhân.</Text>
+          <Text style={s.muted}>Ngày kết thúc dự kiến: {date(lease.ends_on)}.</Text>
+          <Action label="Xin gia hạn ở mục Cá nhân" variant="amberSoft" size="sm" onPress={onOpenProfile} />
         </View>
       ))}
 
-      {latest ? (
-        <View style={s.card}>
+      {alerts.length ? (
+        <View style={[s.card, { borderLeftWidth: 4, borderLeftColor: overdueCount > 0 ? colors.danger : colors.amber }]}>
           <View style={s.line}>
             <View style={s.inlineHeading}>
-              <BellRing size={18} color={colors.primary} />
-              <Text style={s.heading}>Chỉ số điện &amp; nước đã sử dụng</Text>
+              <AlertTriangle size={18} color={overdueCount > 0 ? colors.danger : colors.amber} />
+              <Text style={overdueCount > 0 ? s.error : s.heading}>
+                {overdueCount > 0 ? `${overdueCount} phiếu thu đã quá hạn` : `${alerts.length} phiếu thu sắp đến hạn`}
+              </Text>
             </View>
-            <Text style={s.caption}>
-              Kỳ {String(latest.period || '').slice(0, 7)}{room(latest) ? ` · Phòng ${room(latest)}` : ''}
-            </Text>
+            <Text style={s.heading}>{money(alertsTotal)}</Text>
           </View>
-          <View style={s.grid}>
-            <View style={[s.tile, { backgroundColor: '#FEF3C7' }]}>
-              <View style={s.inlineHeading}>
-                <Zap size={16} color="#92400E" />
-                <Text style={[s.caption, { color: '#92400E' }]}>Điện đã dùng</Text>
-              </View>
-              <Text style={[s.heading, { fontSize: 18, color: '#78350F' }]}>{latest.electricity} kWh</Text>
-              <Text style={[s.caption, { color: '#92400E' }]}>{money(latest.electricity_cost)}</Text>
-            </View>
-            <View style={[s.tile, { backgroundColor: '#E0F2FE' }]}>
-              <View style={s.inlineHeading}>
-                <Droplets size={16} color="#075985" />
-                <Text style={[s.caption, { color: '#075985' }]}>Nước đã dùng</Text>
-              </View>
-              <Text style={[s.heading, { fontSize: 18, color: '#0C4A6E' }]}>{latest.water} m³</Text>
-              <Text style={[s.caption, { color: '#075985' }]}>{money(latest.water_cost)}</Text>
-            </View>
-          </View>
+          <Text style={s.muted}>Xem chi tiết điện nước và thanh toán trực tiếp tại màn hình Tài chính.</Text>
+          <Action label="Mở Tài chính để thanh toán" variant="soft" size="sm" onPress={onOpenFinance} />
         </View>
       ) : null}
 
@@ -230,6 +315,69 @@ export default function NoticesSection({
               />
             </View>
 
+            {/* Repair Photo Attachments */}
+            <View style={s.imagePickerBox}>
+              <View style={s.line}>
+                <View style={s.inlineHeading}>
+                  <ImageIcon size={18} color={colors.amberDark} />
+                  <Text style={[s.fieldLabel, { color: colors.amberDark }]}>Ảnh hiện trường (tuỳ chọn)</Text>
+                </View>
+                <Text style={[s.caption, { color: colors.amberDark }]}>
+                  {repairPicked.length}/{MAX_REPAIR_IMAGES} ảnh
+                </Text>
+              </View>
+              <Text style={s.muted}>
+                Gửi kèm ảnh vị trí hư hỏng giúp chủ trọ và thợ chuẩn bị đúng vật tư sửa chữa.
+              </Text>
+              <View style={s.grid}>
+                <Action
+                  label={repairPicked.length ? 'Thêm ảnh' : 'Chọn ảnh'}
+                  variant="amberSoft"
+                  size="sm"
+                  icon={ImagePlus}
+                  disabled={busy || remainingRepairSlots <= 0}
+                  onPress={handlePickRepairImages}
+                  style={{ flex: 1 }}
+                />
+                {Platform.OS !== 'web' ? (
+                  <Action
+                    label="Chụp ảnh"
+                    variant="outline"
+                    size="sm"
+                    icon={Camera}
+                    disabled={busy || remainingRepairSlots <= 0}
+                    onPress={handleTakeRepairPhoto}
+                    style={{ flex: 1 }}
+                  />
+                ) : null}
+              </View>
+              {repairPicked.length ? (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.imageThumbRow}>
+                  {repairPicked.map((img, idx) => (
+                    <View key={`${img.uri}-${idx}`} style={s.thumbWrap}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Xem trước ảnh báo hỏng ${idx + 1}`}
+                        onPress={() => setLightbox({ visible: true, images: repairPicked, index: idx, title: repairTitle || 'Ảnh báo hỏng' })}
+                        style={{ flex: 1 }}
+                      >
+                        <Image source={{ uri: img.uri }} resizeMode="cover" style={s.thumbImage} />
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Xóa ảnh báo hỏng ${idx + 1}`}
+                        onPress={() => setRepairImages((current) => current.filter((_, i) => i !== idx))}
+                        hitSlop={8}
+                        style={s.thumbRemove}
+                      >
+                        <X size={14} color={colors.white} />
+                      </Pressable>
+                    </View>
+                  ))}
+                </ScrollView>
+              ) : null}
+            </View>
+
             <Action
               label={busy ? 'Đang gửi báo bảo trì...' : 'Gửi yêu cầu bảo trì'}
               icon={Wrench}
@@ -248,6 +396,11 @@ export default function NoticesSection({
           {(data.repairs ?? []).map((repair) => {
             const done = repair.status === 'completed';
             const hasSchedule = Boolean(repair.preferred_date || repair.preferred_time_slot);
+            const activeStepIndex = Math.max(
+              0,
+              repairTimelineSteps.findIndex((step) => step.key === repair.status),
+            );
+            const repairPhotos = Array.isArray(repair.images) ? repair.images : [];
             return (
               <View key={repair.id} style={s.card}>
                 <View style={s.line}>
@@ -265,7 +418,64 @@ export default function NoticesSection({
                     </Text>
                   </View>
                 </View>
+
+                {/* 4-Step Repair Progress Timeline */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 }}>
+                  {repairTimelineSteps.map((step, stepIdx) => {
+                    const reached = stepIdx <= activeStepIndex;
+                    return (
+                      <View key={step.key} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+                        <View
+                          style={{
+                            width: '100%',
+                            height: 5,
+                            borderRadius: 99,
+                            backgroundColor: reached ? (done ? colors.success : colors.primary) : colors.border,
+                          }}
+                        />
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                          {reached ? (
+                            <CheckCircle2 size={11} color={done ? colors.success : colors.primary} />
+                          ) : null}
+                          <Text
+                            style={[
+                              s.caption,
+                              {
+                                fontSize: 10.5,
+                                color: reached ? (done ? colors.success : colors.primary) : colors.inkMuted,
+                              },
+                            ]}
+                          >
+                            {step.label}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+
                 <Text style={s.bodyText}>{repair.description}</Text>
+
+                {repairPhotos.length ? (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.imageThumbRow}>
+                    {repairPhotos.map((img, idx) => (
+                      <Pressable
+                        key={img.id ?? `${repair.id}-img-${idx}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Xem ảnh báo hỏng ${idx + 1}`}
+                        onPress={() => setLightbox({ visible: true, images: repairPhotos, index: idx, title: repair.title })}
+                        style={s.thumbWrap}
+                      >
+                        <Image
+                          source={{ uri: resolveAssetUrl(img.url || img.uri) }}
+                          resizeMode="cover"
+                          style={s.thumbImage}
+                        />
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                ) : null}
+
                 {hasSchedule ? (
                   <View style={[s.inlineHeading, { backgroundColor: colors.primarySoft, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10 }]}>
                     <Clock size={15} color={colors.primary} />
@@ -282,62 +492,14 @@ export default function NoticesSection({
         </View>
       ) : null}
 
-      <View style={{ gap: 10 }}>
-        <View style={s.sectionHeading}>
-          <Text style={s.sectionTitle}>Nhắc hạn thanh toán</Text>
-          <Action label="Tài chính" variant="soft" size="sm" onPress={onOpenFinance} />
-        </View>
-        <Text style={s.caption}>Hiển thị các phiếu quá hạn hoặc đến hạn trong vòng 7 ngày tới.</Text>
-        {alerts.length ? (
-          alerts.map((invoice) => {
-            const overdue = invoice.due_on < data.today;
-            return (
-              <View
-                key={invoice.id}
-                style={[s.card, { borderLeftWidth: 4, borderLeftColor: overdue ? colors.danger : colors.amber }]}
-              >
-                <View style={s.line}>
-                  <View style={s.inlineHeading}>
-                    {overdue ? <AlertTriangle size={18} color={colors.danger} /> : <BellRing size={18} color={colors.amber} />}
-                    <Text style={overdue ? s.error : s.heading}>
-                      {status(invoice, data.today)} · Phòng {room(invoice)}
-                    </Text>
-                  </View>
-                  <Text style={s.heading}>{money(invoice.total)}</Text>
-                </View>
-                <Text style={s.muted}>
-                  Kỳ {String(invoice.period || '').slice(0, 7)} · Hạn thanh toán: {date(invoice.due_on)}
-                </Text>
-                <View style={s.cardMuted}>
-                  <View style={s.line}>
-                    <View style={s.inlineHeading}>
-                      <Zap size={14} color="#92400E" />
-                      <Text style={s.caption}>Điện: {invoice.electricity} kWh ({money(invoice.electricity_cost)})</Text>
-                    </View>
-                    <View style={s.inlineHeading}>
-                      <Droplets size={14} color="#075985" />
-                      <Text style={s.caption}>Nước: {invoice.water} m³ ({money(invoice.water_cost)})</Text>
-                    </View>
-                  </View>
-                </View>
-                {!invoice.paid_at ? (
-                  <Action
-                    label={`Thanh toán ngay · ${money(invoice.total)}`}
-                    icon={CreditCard}
-                    size="sm"
-                    disabled={busy}
-                    onPress={() => onPayInvoice?.(invoice)}
-                  />
-                ) : null}
-              </View>
-            );
-          })
-        ) : (
-          <View style={s.cardMuted}>
-            <Text style={s.muted}>Hiện không có phiếu thu nào sắp đến hạn hoặc quá hạn.</Text>
-          </View>
-        )}
-      </View>
+      <ImageLightbox
+        visible={lightbox.visible}
+        images={lightbox.images}
+        index={lightbox.index}
+        title={lightbox.title}
+        onChangeIndex={(next) => setLightbox((prev) => ({ ...prev, index: next }))}
+        onClose={() => setLightbox((prev) => ({ ...prev, visible: false }))}
+      />
     </>
   );
 }

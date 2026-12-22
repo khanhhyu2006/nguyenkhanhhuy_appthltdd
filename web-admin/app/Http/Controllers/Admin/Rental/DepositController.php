@@ -4,14 +4,19 @@ namespace App\Http\Controllers\Admin\Rental;
 
 use App\Http\Controllers\Controller;
 use App\Models\Lease;
+use App\Services\AuditLogger;
 use App\Services\DepositLedgerService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 /** Quản lý Sổ cái Tiền cọc & thao tác cấn trừ / điều chỉnh cọc trên Web Admin. */
 class DepositController extends Controller
 {
-    public function __construct(private readonly DepositLedgerService $depositLedger) {}
+    public function __construct(
+        private readonly DepositLedgerService $depositLedger,
+        private readonly AuditLogger $audit,
+    ) {}
 
     /** Chủ trọ thực hiện cấn trừ tiền cọc trực tiếp vào một phiếu thu chưa thanh toán. */
     public function offsetInvoice(Request $request, int $lease): RedirectResponse
@@ -37,6 +42,15 @@ class DepositController extends Controller
         );
 
         $offsetAmount = abs((int) $transaction->amount);
+
+        $this->audit->record(
+            $request->user()->id,
+            $request->user()->id,
+            'deposit.offset',
+            'lease',
+            $record->id,
+            sprintf('Cấn trừ %s ₫ tiền cọc vào phiếu thu #%d (%s).', number_format($offsetAmount, 0, ',', '.'), $transaction->invoice_id, $data['type']),
+        );
 
         return back()->with(
             'status',
@@ -70,6 +84,15 @@ class DepositController extends Controller
             $request->user()->id,
         );
 
+        $this->audit->record(
+            $request->user()->id,
+            $request->user()->id,
+            'deposit.adjust',
+            'lease',
+            $record->id,
+            sprintf('Điều chỉnh sổ cọc (%s: %s ₫) · %s', $data['type'], number_format((int) $data['amount'], 0, ',', '.'), $data['reason']),
+        );
+
         return back()->with(
             'status',
             sprintf(
@@ -77,6 +100,21 @@ class DepositController extends Controller
                 number_format((int) $transaction->balance_after, 0, ',', '.'),
             ),
         );
+    }
+
+    /** Hiển thị trang xác nhận quét tự động cấn trừ cọc quá hạn riêng khỏi trang danh sách hợp đồng. */
+    public function runOverdueForm(Request $request): View
+    {
+        $leases = Lease::query()
+            ->with('room')
+            ->whereHas('room', fn ($query) => $query->where('owner_id', $request->user()->id))
+            ->where('auto_offset_overdue', true)
+            ->where('deposit_balance', '>', 0)
+            ->whereNull('settled_at')
+            ->orderBy('ends_on')
+            ->get();
+
+        return view('admin.leases.run-overdue', compact('leases'));
     }
 
     /** Chạy kiểm tra và tự động cấn trừ các phiếu thu quá hạn theo cấu hình từng hợp đồng. */
@@ -88,6 +126,6 @@ class DepositController extends Controller
             ? "Đã tự động cấn trừ tiền cọc cho {$count} phiếu thu quá hạn và gửi thông báo biến động số dư cọc cho khách."
             : 'Hiện chưa có phiếu thu quá hạn nào đến ngưỡng tự động cấn trừ tiền cọc.';
 
-        return back()->with('status', $message);
+        return redirect()->route('rentals.section', ['section' => 'leases'])->with('status', $message);
     }
 }

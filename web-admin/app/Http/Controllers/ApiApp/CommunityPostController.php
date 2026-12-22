@@ -139,4 +139,41 @@ class CommunityPostController extends Controller
 
         return ['message' => 'Đã ghi nhận bạn quan tâm. Không đăng thông tin liên hệ riêng lên bài viết.'];
     }
+
+    /** Thêm bình luận trao đổi trực tiếp trên bài đăng cộng đồng hoặc pass đồ. */
+    public function comment(Request $request, int $post): JsonResponse
+    {
+        $data = $request->validate([
+            'body' => ['required', 'string', 'min:2', 'max:500'],
+        ], [
+            'body.required' => 'Vui lòng nhập nội dung bình luận.',
+            'body.min' => 'Bình luận phải có ít nhất 2 ký tự.',
+            'body.max' => 'Bình luận tối đa 500 ký tự.',
+        ]);
+
+        $user = $request->user();
+        $record = CommunityPost::query()->where('status', 'active')->findOrFail($post);
+
+        $isSameBuilding = (int) $record->author_id === (int) $user->id
+            || Lease::query()->accessibleToTenant($user->id)
+                ->whereDate('starts_on', '<=', today())->whereDate('ends_on', '>=', today())
+                ->whereHas('room', fn ($query) => $query->where('owner_id', $record->owner_id)->where('building', $record->building))
+                ->exists();
+        abort_unless($isSameBuilding, 403, 'Bạn chỉ có thể bình luận bài đăng cùng dãy trọ.');
+
+        $comment = $record->comments()->create([
+            'user_id' => $user->id,
+            'body' => trim($data['body']),
+        ]);
+
+        return response()->json([
+            'id' => $comment->id,
+            'post_id' => $record->id,
+            'author_id' => $user->id,
+            'author_name' => $user->full_name,
+            'body' => $comment->body,
+            'created_at' => $comment->created_at?->toIso8601String(),
+            'message' => 'Đã gửi bình luận.',
+        ], 201);
+    }
 }

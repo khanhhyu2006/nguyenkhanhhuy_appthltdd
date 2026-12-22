@@ -58,4 +58,11 @@ class CommunityPost extends Model
             ->orderBy('sort_order')
             ->orderBy('id');
     }
+
+    /** Danh sách bình luận trao đổi gắn với bài đăng. */
+    public function comments(): HasMany
+    {
+        return $this->hasMany(CommunityPostComment::class, 'post_id')
+            ->orderBy('id');
+    }
 }

@@ -94,12 +94,12 @@ class RecordPageController extends Controller
     {
         $ownerId = $request->user()->id;
         $query = match ($type) {
-            'room' => Room::query()->where('owner_id', $ownerId),
-            'lease', 'tenant' => Lease::query()->with(['room', 'tenantUser', 'members.user', 'depositTransactions.invoice', 'invoices'])
+            'room' => Room::query()->with('assets')->where('owner_id', $ownerId),
+            'lease', 'tenant' => Lease::query()->with(['room.assets', 'tenantUser', 'members.user', 'depositTransactions.invoice', 'invoices', 'residentProfiles'])
                 ->whereHas('room', fn ($query) => $query->where('owner_id', $ownerId)),
             'invoice' => Invoice::query()->with(['lease.room', 'paidBy'])->whereHas('lease.room', fn ($query) => $query->where('owner_id', $ownerId)),
             'maintenance' => Maintenance::query()->with('room')->whereHas('room', fn ($query) => $query->where('owner_id', $ownerId)),
-            'repair' => Repair::query()->with(['lease.room', 'tenant'])->whereHas('lease.room', fn ($query) => $query->where('owner_id', $ownerId)),
+            'repair' => Repair::query()->with(['lease.room', 'tenant', 'images'])->whereHas('lease.room', fn ($query) => $query->where('owner_id', $ownerId)),
             'request' => LeaseRequestModel::query()->with(['lease.room', 'tenant'])->whereHas('lease.room', fn ($query) => $query->where('owner_id', $ownerId)),
             'community' => CommunityPost::query()->with(['lease.room', 'author', 'images', 'members.user'])->where('owner_id', $ownerId),
             'parcel' => ParcelRequest::query()->with(['lease.room', 'author', 'helper'])->where('owner_id', $ownerId),

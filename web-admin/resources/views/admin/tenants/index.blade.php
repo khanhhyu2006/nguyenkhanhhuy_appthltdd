@@ -2,6 +2,7 @@
 @extends('admin.shell')
 @section('title', $titles['tenants'])
 @section('content')
+@include('admin.partials.subtabs', ['group' => 'leases'])
 <section class="panel operation-panel"><header><h2>Danh sách người thuê</h2><span>Chọn một người để xem hợp đồng và cập nhật tài khoản app.</span></header>
 <div class="table-scroll"><table class="admin-table"><thead><tr><th>Người thuê</th><th>Phòng</th><th>Vai trò</th><th>Thời gian</th><th>Email app</th><th>Thao tác</th></tr></thead><tbody>
 @forelse($leases as $lease)

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Model đại diện yêu cầu báo hỏng trong bảng rental_repairs. */
 class Repair extends Model
@@ -27,5 +28,11 @@ class Repair extends Model
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(User::class, 'tenant_id');
+    }
+
+    /** Hình ảnh hiện trường do người thuê đính kèm. */
+    public function images(): HasMany
+    {
+        return $this->hasMany(RepairImage::class, 'repair_id')->orderBy('sort_order')->orderBy('id');
     }
 }

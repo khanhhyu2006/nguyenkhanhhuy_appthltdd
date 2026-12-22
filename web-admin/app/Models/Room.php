@@ -34,4 +34,10 @@ class Room extends Model
     {
         return $this->hasMany(Maintenance::class, 'room_id');
     }
+
+    /** Danh sách tài sản, nội thất bàn giao trong phòng. */
+    public function assets(): HasMany
+    {
+        return $this->hasMany(RoomAsset::class, 'room_id')->orderBy('id');
+    }
 }

@@ -33,6 +33,13 @@ class CommunityPostResource extends JsonResource
                 'url' => '/api/v1/community-images/'.$image->token,
                 'mime_type' => $image->mime_type,
             ])->values()->all(),
+            'comments' => collect($this->comments ?? [])->map(fn ($comment): array => [
+                'id' => (int) $comment->id,
+                'author_id' => (int) $comment->user_id,
+                'author_name' => $comment->author_name,
+                'body' => $comment->body,
+                'created_at' => $comment->created_at?->toIso8601String(),
+            ])->values()->all(),
         ];
     }
 }

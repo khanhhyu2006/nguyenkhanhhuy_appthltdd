@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\CommunityPostImage;
 use App\Models\User;
+use Illuminate\Foundation\Console\ServeCommand;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -153,6 +155,142 @@ class TenantCommunityTest extends TestCase
             'body' => 'Kiểm tra định dạng file.',
             'images' => [UploadedFile::fake()->create('note.txt', 10, 'text/plain')],
         ], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors(['images.0']);
+    }
+
+    public function test_community_post_includes_cors_headers_on_success_validation_and_payload_too_large(): void
+    {
+        Storage::fake('public');
+
+        $owner = $this->newUser('cors-owner@example.test', 'admin');
+        $seller = $this->newUser('cors-seller@example.test');
+        $roomId = DB::table('rental_rooms')->insertGetId([
+            'owner_id' => $owner->id, 'building' => 'Day D', 'code' => 'P401', 'rent' => 2800000,
+            'electricity_rate' => 3500, 'water_rate' => 15000, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $sellerLease = $this->lease($roomId, $seller);
+        $sellerToken = $seller->createToken('test', ['tenant:read', 'tenant:write'])->plainTextToken;
+        $origin = 'http://localhost:8081';
+
+        $created = $this->withTenantToken($sellerToken)
+            ->withHeaders(['Origin' => $origin, 'Accept' => 'application/json'])
+            ->post('/api/v1/tenant/community-posts', [
+                'lease_id' => $sellerLease,
+                'kind' => 'market',
+                'title' => 'Pass bàn học gọn nhẹ',
+                'body' => 'Kiểm tra header CORS khi tải ảnh lên.',
+                'images' => [$this->fakePngUpload('ban-hoc.png')],
+            ]);
+
+        $created->assertCreated()->assertHeader('Access-Control-Allow-Origin', $origin);
+
+        $invalid = $this->withTenantToken($sellerToken)
+            ->withHeaders(['Origin' => $origin, 'Accept' => 'application/json'])
+            ->postJson('/api/v1/tenant/community-posts', [
+                'lease_id' => $sellerLease,
+                'kind' => 'invalid',
+                'title' => 'Tin lỗi',
+                'body' => 'Kiểm tra CORS khi 422.',
+            ]);
+
+        $invalid->assertUnprocessable()->assertHeader('Access-Control-Allow-Origin', $origin);
+
+        $tooLarge = $this->withTenantToken($sellerToken)
+            ->withHeaders(['Origin' => $origin, 'Accept' => 'application/json'])
+            ->withServerVariables(['CONTENT_LENGTH' => '999999999'])
+            ->post('/api/v1/tenant/community-posts', []);
+
+        $tooLarge->assertStatus(413)
+            ->assertHeader('Access-Control-Allow-Origin', $origin)
+            ->assertJsonPath('message', 'Dung lượng tệp tải lên quá lớn. Vui lòng chọn ảnh nhỏ hơn hoặc giảm số lượng ảnh.');
+
+        $this->assertContains('TEMP', ServeCommand::$passthroughVariables);
+        $this->assertContains('TMP', ServeCommand::$passthroughVariables);
+    }
+
+    public function test_tenants_can_comment_on_community_posts(): void
+    {
+        Cache::flush();
+        $owner = $this->newUser('cmt-owner@example.test', 'admin');
+        $author = $this->newUser('cmt-author@example.test');
+        $neighbor = $this->newUser('cmt-neighbor@example.test');
+        $roomId = DB::table('rental_rooms')->insertGetId([
+            'owner_id' => $owner->id, 'building' => 'Day E', 'code' => 'P501', 'rent' => 2700000,
+            'electricity_rate' => 3500, 'water_rate' => 15000, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $authorLease = $this->lease($roomId, $author);
+        $this->lease($roomId, $neighbor);
+
+        $authorToken = $author->createToken('test', ['tenant:read', 'tenant:write'])->plainTextToken;
+        $neighborToken = $neighbor->createToken('test', ['tenant:read', 'tenant:write'])->plainTextToken;
+
+        $postId = $this->withTenantToken($authorToken)->postJson('/api/v1/tenant/community-posts', [
+            'lease_id' => $authorLease,
+            'kind' => 'market',
+            'title' => 'Pass nồi cơm điện mini',
+            'body' => 'Còn mới 90%, dùng bình thường.',
+            'price' => 150000,
+        ])->assertCreated()->json('id');
+
+        $this->withTenantToken($neighborToken)->postJson("/api/v1/tenant/community-posts/{$postId}/comments", [
+            'body' => 'Tối nay 19h mình qua xem được không bạn?',
+        ])->assertCreated()
+            ->assertJsonPath('author_name', $neighbor->full_name)
+            ->assertJsonPath('body', 'Tối nay 19h mình qua xem được không bạn?');
+
+        $this->withTenantToken($authorToken)->getJson('/api/v1/tenant/overview')
+            ->assertOk()
+            ->assertJsonPath('community_posts.0.comments.0.body', 'Tối nay 19h mình qua xem được không bạn?')
+            ->assertJsonPath('community_posts.0.comments.0.author_name', $neighbor->full_name);
+
+        // Người ngoài dãy không thể bình luận bài đăng.
+        $otherOwner = $this->newUser('cmt-other-owner@example.test', 'admin');
+        $otherRoomId = DB::table('rental_rooms')->insertGetId([
+            'owner_id' => $otherOwner->id, 'building' => 'Day E', 'code' => 'P501', 'rent' => 2700000,
+            'electricity_rate' => 3500, 'water_rate' => 15000, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $outsider = $this->newUser('cmt-outsider@example.test');
+        $this->lease($otherRoomId, $outsider);
+        $outsiderToken = $outsider->createToken('test', ['tenant:read', 'tenant:write'])->plainTextToken;
+
+        $this->withTenantToken($outsiderToken)->postJson("/api/v1/tenant/community-posts/{$postId}/comments", [
+            'body' => 'Xin hỏi còn không?',
+        ])->assertForbidden();
+    }
+
+    public function test_author_can_cancel_open_parcel_request_only(): void
+    {
+        Cache::flush();
+        $owner = $this->newUser('pcl-owner@example.test', 'admin');
+        $author = $this->newUser('pcl-author@example.test');
+        $neighbor = $this->newUser('pcl-neighbor@example.test');
+        $roomId = DB::table('rental_rooms')->insertGetId([
+            'owner_id' => $owner->id, 'building' => 'Day F', 'code' => 'P502', 'rent' => 2700000,
+            'electricity_rate' => 3500, 'water_rate' => 15000, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $authorLease = $this->lease($roomId, $author);
+        $this->lease($roomId, $neighbor);
+
+        $authorToken = $author->createToken('test', ['tenant:read', 'tenant:write'])->plainTextToken;
+        $neighborToken = $neighbor->createToken('test', ['tenant:read', 'tenant:write'])->plainTextToken;
+
+        // Tác giả hủy lời nhờ nhận hộ khi còn open; hàng xóm không hủy hộ được; đơn đã claimed không hủy được.
+        $openParcelId = $this->withTenantToken($authorToken)->postJson('/api/v1/tenant/parcels', [
+            'lease_id' => $authorLease,
+            'description' => 'Gói hàng Tiki nhỏ',
+        ])->assertCreated()->json('id');
+
+        $this->withTenantToken($neighborToken)->postJson("/api/v1/tenant/parcels/{$openParcelId}/cancel")->assertNotFound();
+        $this->withTenantToken($authorToken)->postJson("/api/v1/tenant/parcels/{$openParcelId}/cancel")
+            ->assertOk()
+            ->assertJsonPath('message', 'Đã hủy lời nhờ nhận hộ đồ.');
+        $this->assertDatabaseHas('rental_parcel_requests', ['id' => $openParcelId, 'status' => 'cancelled']);
+
+        $claimedParcelId = $this->withTenantToken($authorToken)->postJson('/api/v1/tenant/parcels', [
+            'lease_id' => $authorLease,
+            'description' => 'Gói hàng Lazada',
+        ])->assertCreated()->json('id');
+        $this->withTenantToken($neighborToken)->postJson("/api/v1/tenant/parcels/{$claimedParcelId}/claim")->assertOk();
+        $this->withTenantToken($authorToken)->postJson("/api/v1/tenant/parcels/{$claimedParcelId}/cancel")->assertNotFound();
     }
 
     private function newUser(string $email, string $role = 'user'): User

@@ -1,20 +1,28 @@
-// Profile screen: resident card, active leases, room handbook with Wi-Fi copy, lease requests, and sign out.
+// Profile screen: resident card, active leases, room handbook with Wi-Fi copy & quick call, room inventory, CCCD/residence status, and sign out.
 import * as Clipboard from 'expo-clipboard';
 import {
+  BadgeCheck,
   BookOpen,
   CalendarDays,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
+  Eye,
+  EyeOff,
   FileText,
+  KeyRound,
   LogOut,
+  Package,
   Phone,
   ShieldAlert,
   Wifi,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, Text, TextInput, View } from 'react-native';
 import s from '../styles';
 import { colors } from '../theme';
+import { assetConditionLabels, residenceStatusLabels } from '../config';
 import { date, money } from '../utils';
 import Action from './Action';
 
@@ -37,9 +45,48 @@ export default function ProfileSection({
   setLeaseRequestNote,
   busy,
   onCreateLeaseRequest,
+  onChangePassword,
   onLogout,
 }) {
   const [copiedId, setCopiedId] = useState(null);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPasswords, setShowPasswords] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
+
+  async function submitPasswordChange() {
+    setPasswordError('');
+    if (!currentPassword) {
+      setPasswordError('Vui lòng nhập mật khẩu hiện tại.');
+      return;
+    }
+    if (newPassword.length < 8) {
+      setPasswordError('Mật khẩu mới phải có ít nhất 8 ký tự.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('Xác nhận mật khẩu mới chưa khớp.');
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setPasswordError('Mật khẩu mới phải khác mật khẩu hiện tại.');
+      return;
+    }
+    const ok = await onChangePassword?.({
+      current_password: currentPassword,
+      new_password: newPassword,
+      new_password_confirmation: confirmPassword,
+    });
+    if (ok) {
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordError('');
+      setPasswordOpen(false);
+    }
+  }
 
   async function copyWifiPassword(leaseId, password) {
     try {
@@ -51,15 +98,25 @@ export default function ProfileSection({
     }
   }
 
+  async function callPhone(rawPhone) {
+    const clean = String(rawPhone || '').replace(/[^\d+]/g, '');
+    if (!clean) return;
+    try {
+      await Linking.openURL(`tel:${clean}`);
+    } catch {
+      // Ignore dialer errors on web/desktop browsers without tel handlers.
+    }
+  }
+
   return (
     <>
-      <View style={[s.card, { flexDirection: 'row', alignItems: 'center', gap: 14 }]}>
-        <View style={s.avatar}>
+      <View style={s.profileHero}>
+        <View style={[s.avatar, { backgroundColor: '#7C3AED', borderWidth: 2, borderColor: '#DDD6FE' }]}>
           <Text style={s.avatarText}>{getInitials(data.name)}</Text>
         </View>
         <View style={{ flex: 1, gap: 3 }}>
-          <Text style={[s.heading, { fontSize: 18 }]}>{data.name}</Text>
-          <Text style={s.muted}>{email}</Text>
+          <Text style={[s.heading, { fontSize: 18, color: colors.white }]}>{data.name}</Text>
+          <Text style={[s.muted, { color: '#EDE9FE' }]}>{email}</Text>
         </View>
       </View>
 
@@ -89,7 +146,23 @@ export default function ProfileSection({
               </View>
               <View style={s.line}>
                 <Text style={s.muted}>Thời hạn: {date(lease.starts_on)} – {date(lease.ends_on)}</Text>
-                <Text style={s.heading}>Cọc {money(lease.deposit)}</Text>
+                <Text style={s.muted}>Cọc ban đầu: {money(lease.deposit)}</Text>
+              </View>
+              <View style={[s.cardMuted, { gap: 4 }]}>
+                <View style={s.line}>
+                  <Text style={s.fieldLabel}>Số dư cọc còn lại</Text>
+                  <Text style={[s.heading, { color: colors.primary }]}>
+                    {money(lease.deposit_balance ?? lease.deposit)}
+                  </Text>
+                </View>
+                <Text style={s.caption}>
+                  {lease.allow_last_month_offset !== false
+                    ? `Được cấn trừ tháng cuối khi báo nghỉ trước ${lease.move_out_notice_days ?? 30} ngày`
+                    : 'Không áp dụng cấn trừ tiền cọc tháng cuối'}
+                  {lease.auto_offset_overdue
+                    ? ` · Tự động trừ cọc khi quá hạn trên ${lease.overdue_offset_days ?? 10} ngày`
+                    : ''}
+                </Text>
               </View>
             </View>
           );
@@ -101,9 +174,9 @@ export default function ProfileSection({
       )}
 
       {activeLeases.map((lease) => (
-        <View style={s.card} key={`guide-${lease.id}`}>
+        <View style={[s.card, { borderTopWidth: 3, borderTopColor: colors.teal }]} key={`guide-${lease.id}`}>
           <View style={s.inlineHeading}>
-            <BookOpen size={19} color={colors.primary} />
+            <BookOpen size={19} color={colors.teal} />
             <Text style={s.heading}>Sổ tay phòng · {lease.building} {lease.code}</Text>
           </View>
 
@@ -136,13 +209,26 @@ export default function ProfileSection({
             ) : null}
           </View>
 
-          <View style={s.inlineHeading}>
-            <Phone size={16} color={colors.teal} />
-            <Text style={s.bodyText}>
-              {lease.emergency_contact_name || lease.emergency_phone
-                ? `${lease.emergency_contact_name || 'Ban quản lý'}${lease.emergency_phone ? ` · ${lease.emergency_phone}` : ''}`
-                : 'Chưa có số liên hệ khẩn cấp.'}
-            </Text>
+          <View style={s.line}>
+            <View style={[s.inlineHeading, { flex: 1 }]}>
+              <Phone size={16} color={colors.teal} />
+              <Text style={s.bodyText}>
+                {lease.emergency_contact_name || lease.emergency_phone
+                  ? `${lease.emergency_contact_name || 'Ban quản lý'}${lease.emergency_phone ? ` · ${lease.emergency_phone}` : ''}`
+                  : 'Chưa có số liên hệ khẩn cấp.'}
+              </Text>
+            </View>
+            {lease.emergency_phone ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Gọi nhanh chủ trọ"
+                onPress={() => callPhone(lease.emergency_phone)}
+                style={[s.chip, { minHeight: 34, paddingHorizontal: 10, paddingVertical: 5, borderColor: colors.tealBorder, backgroundColor: colors.tealSoft }]}
+              >
+                <Phone size={13} color={colors.tealDark} />
+                <Text style={[s.caption, { color: colors.tealDark }]}>Gọi ngay</Text>
+              </Pressable>
+            ) : null}
           </View>
 
           {lease.fire_safety_notes ? (
@@ -168,10 +254,108 @@ export default function ProfileSection({
         </View>
       ))}
 
+      {/* Feature 2B: Room Inventory Assets synced from Web Admin */}
+      {activeLeases.some((lease) => (lease.assets ?? []).length > 0) ? (
+        activeLeases
+          .filter((lease) => (lease.assets ?? []).length > 0)
+          .map((lease) => (
+            <View style={[s.card, { borderTopWidth: 3, borderTopColor: colors.amber }]} key={`assets-${lease.id}`}>
+              <View style={s.line}>
+                <View style={s.inlineHeading}>
+                  <Package size={19} color={colors.amber} />
+                  <Text style={s.heading}>Nội thất bàn giao · {lease.building} {lease.code}</Text>
+                </View>
+                <Text style={s.caption}>{lease.assets.length} mục</Text>
+              </View>
+              {lease.assets.map((asset) => (
+                <View key={`asset-${asset.id}`} style={s.cardMuted}>
+                  <View style={s.line}>
+                    <Text style={s.fieldLabel}>
+                      {asset.name} × {asset.quantity}
+                    </Text>
+                    <View
+                      style={[
+                        s.badge,
+                        asset.condition === 'damaged'
+                          ? { backgroundColor: colors.dangerSoft, borderColor: colors.dangerBorder }
+                          : asset.condition === 'fair'
+                            ? { backgroundColor: colors.amberSoft, borderColor: colors.amberBorder }
+                            : { backgroundColor: colors.successSoft, borderColor: '#86EFAC' },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          s.badgeText,
+                          {
+                            color:
+                              asset.condition === 'damaged'
+                                ? colors.danger
+                                : asset.condition === 'fair'
+                                  ? colors.amberDark
+                                  : colors.success,
+                          },
+                        ]}
+                      >
+                        {assetConditionLabels[asset.condition] ?? asset.condition}
+                      </Text>
+                    </View>
+                  </View>
+                  {asset.note ? <Text style={s.caption}>{asset.note}</Text> : null}
+                </View>
+              ))}
+            </View>
+          ))
+      ) : null}
+
+      {/* Feature 2C: Resident CCCD & Temporary Residence Declaration Status */}
+      {activeLeases.some((lease) => (lease.resident_profiles ?? []).length > 0) ? (
+        activeLeases
+          .filter((lease) => (lease.resident_profiles ?? []).length > 0)
+          .map((lease) => (
+            <View style={[s.card, { borderTopWidth: 3, borderTopColor: colors.emerald }]} key={`residents-${lease.id}`}>
+              <View style={s.inlineHeading}>
+                <BadgeCheck size={19} color={colors.emerald} />
+                <Text style={s.heading}>Hồ sơ CCCD &amp; Tạm trú · {lease.code}</Text>
+              </View>
+              {lease.resident_profiles.map((profile) => {
+                const declared = profile.residence_status === 'declared';
+                const expired = profile.residence_status === 'expired';
+                return (
+                  <View key={`res-${profile.id}`} style={s.cardMuted}>
+                    <View style={s.line}>
+                      <Text style={s.fieldLabel}>
+                        {profile.full_name} ({profile.role_type === 'roommate' ? 'Ở ghép' : 'Người thuê chính'})
+                      </Text>
+                      <View
+                        style={[
+                          s.badge,
+                          declared
+                            ? { backgroundColor: colors.successSoft, borderColor: '#86EFAC' }
+                            : { backgroundColor: colors.dangerSoft, borderColor: colors.dangerBorder },
+                        ]}
+                      >
+                        <Text style={[s.badgeText, { color: declared ? colors.success : colors.danger }]}>
+                          {residenceStatusLabels[profile.residence_status] ?? profile.residence_status}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={s.caption}>
+                      CCCD: {profile.cccd_masked}
+                      {profile.residence_expires_on
+                        ? ` · ${expired ? 'Đã hết hạn' : 'Hạn tạm trú'}: ${date(profile.residence_expires_on)}`
+                        : ''}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          ))
+      ) : null}
+
       {selectedLease ? (
-        <View style={s.card}>
+        <View style={[s.card, { borderTopWidth: 3, borderTopColor: colors.violet }]}>
           <View style={s.inlineHeading}>
-            <CalendarDays size={19} color={colors.primary} />
+            <CalendarDays size={19} color={colors.violet} />
             <Text style={s.heading}>Kế hoạch hợp đồng</Text>
           </View>
           <Text style={s.muted}>
@@ -195,6 +379,13 @@ export default function ProfileSection({
               <Text style={[s.chipText, leaseRequestType === 'move_out' && s.chipTextActive]}>Báo dự kiến trả phòng</Text>
             </Pressable>
           </View>
+          {leaseRequestType === 'move_out' ? (
+            <Text style={s.noticeText}>
+              {selectedLease.allow_last_month_offset !== false
+                ? `Quy tắc phòng ${selectedLease.code}: Báo nghỉ trước ít nhất ${selectedLease.move_out_notice_days ?? 30} ngày sẽ đủ điều kiện cấn trừ trực tiếp tiền cọc vào tháng tiền nhà cuối cùng.`
+                : `Phòng ${selectedLease.code} hiện không bật chế độ cấn trừ tiền cọc vào tháng cuối.`}
+            </Text>
+          ) : null}
 
           <View style={s.fieldGroup}>
             <Text style={s.fieldLabel}>Ngày dự kiến (YYYY-MM-DD) *</Text>
@@ -244,6 +435,98 @@ export default function ProfileSection({
           ))}
         </View>
       ) : null}
+
+      {/* Collapsible Account Password Change Card */}
+      <View style={[s.card, { borderTopWidth: 3, borderTopColor: colors.primary }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: passwordOpen }}
+          onPress={() => {
+            setPasswordError('');
+            setPasswordOpen((open) => !open);
+          }}
+          style={s.line}
+        >
+          <View style={s.inlineHeading}>
+            <KeyRound size={19} color={colors.primary} />
+            <View>
+              <Text style={s.heading}>Đổi mật khẩu tài khoản</Text>
+              <Text style={s.caption}>Thay mật khẩu ban đầu do chủ trọ cấp để bảo mật hơn</Text>
+            </View>
+          </View>
+          {passwordOpen ? <ChevronUp size={20} color={colors.inkMuted} /> : <ChevronDown size={20} color={colors.inkMuted} />}
+        </Pressable>
+
+        {passwordOpen ? (
+          <>
+            <View style={s.divider} />
+            {passwordError ? (
+              <View style={s.errorBanner}>
+                <Text style={s.error}>{passwordError}</Text>
+              </View>
+            ) : null}
+
+            <View style={s.fieldGroup}>
+              <Text style={s.fieldLabel}>Mật khẩu hiện tại *</Text>
+              <View style={s.passwordRow}>
+                <TextInput
+                  style={s.passwordInput}
+                  accessibilityLabel="Mật khẩu hiện tại"
+                  placeholder="Nhập mật khẩu đang dùng"
+                  placeholderTextColor={colors.inkMuted}
+                  secureTextEntry={!showPasswords}
+                  maxLength={72}
+                  value={currentPassword}
+                  onChangeText={setCurrentPassword}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={showPasswords ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  onPress={() => setShowPasswords((v) => !v)}
+                  style={s.passwordToggle}
+                >
+                  {showPasswords ? <EyeOff size={18} color={colors.inkMuted} /> : <Eye size={18} color={colors.inkMuted} />}
+                </Pressable>
+              </View>
+            </View>
+
+            <View style={s.fieldGroup}>
+              <Text style={s.fieldLabel}>Mật khẩu mới (tối thiểu 8 ký tự) *</Text>
+              <TextInput
+                style={s.input}
+                accessibilityLabel="Mật khẩu mới"
+                placeholder="Nhập mật khẩu mới"
+                placeholderTextColor={colors.inkMuted}
+                secureTextEntry={!showPasswords}
+                maxLength={72}
+                value={newPassword}
+                onChangeText={setNewPassword}
+              />
+            </View>
+
+            <View style={s.fieldGroup}>
+              <Text style={s.fieldLabel}>Nhập lại mật khẩu mới *</Text>
+              <TextInput
+                style={s.input}
+                accessibilityLabel="Nhập lại mật khẩu mới"
+                placeholder="Nhập lại mật khẩu mới"
+                placeholderTextColor={colors.inkMuted}
+                secureTextEntry={!showPasswords}
+                maxLength={72}
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+              />
+            </View>
+
+            <Action
+              label={busy ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
+              icon={KeyRound}
+              disabled={busy || !currentPassword || !newPassword || !confirmPassword}
+              onPress={submitPasswordChange}
+            />
+          </>
+        ) : null}
+      </View>
 
       <Action label="Đăng xuất" variant="danger" icon={LogOut} disabled={busy} onPress={onLogout} />
     </>

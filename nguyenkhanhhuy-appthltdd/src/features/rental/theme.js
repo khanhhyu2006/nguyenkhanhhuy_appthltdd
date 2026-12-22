@@ -1,31 +1,36 @@
-// Semantic design tokens for the Nhà Trọ mobile tenant experience.
+// Semantic design tokens for the Nhà Trọ mobile tenant experience (Modern Residential Sapphire & Emerald palette).
 export const colors = {
-  bg: '#F3F6F4',
+  bg: '#F4F7FB',
   surface: '#FFFFFF',
-  surfaceMuted: '#F7FAF8',
-  border: '#DFE7E2',
-  borderStrong: '#BCCAC2',
+  surfaceMuted: '#F8FAFC',
+  border: '#E2E8F0',
+  borderStrong: '#CBD5E1',
 
-  ink: '#122922',
-  inkSecondary: '#3E574F',
-  inkMuted: '#556B64',
+  ink: '#0F172A',
+  inkSecondary: '#334155',
+  inkMuted: '#5B6B82',
 
-  primary: '#0F5944',
-  primaryPressed: '#0B4333',
-  primarySoft: '#E3F2EC',
-  primaryBorder: '#B9DDD0',
+  primary: '#1E40AF',
+  primaryPressed: '#1E3A8A',
+  primarySoft: '#EFF6FF',
+  primaryBorder: '#BFDBFE',
 
-  amber: '#B45309',
-  amberDark: '#7C2D12',
-  amberSoft: '#FEF3C7',
-  amberBorder: '#FCD34D',
+  emerald: '#059669',
+  emeraldDark: '#065F46',
+  emeraldSoft: '#ECFDF5',
+  emeraldBorder: '#A7F3D0',
 
-  teal: '#0E7490',
-  tealDark: '#164E63',
-  tealSoft: '#E0F2FE',
+  amber: '#D97706',
+  amberDark: '#92400E',
+  amberSoft: '#FFFBEB',
+  amberBorder: '#FDE68A',
+
+  teal: '#0284C7',
+  tealDark: '#075985',
+  tealSoft: '#F0F9FF',
   tealBorder: '#BAE6FD',
 
-  blue: '#1D4ED8',
+  blue: '#2563EB',
   blueDark: '#1E3A8A',
   blueSoft: '#EFF6FF',
   blueBorder: '#BFDBFE',
@@ -34,15 +39,68 @@ export const colors = {
   indigoSoft: '#EEF2FF',
   indigoBorder: '#C7D2FE',
 
+  violet: '#6D28D9',
+  violetDark: '#4C1D95',
+  violetSoft: '#F5F3FF',
+  violetBorder: '#DDD6FE',
+
+  rose: '#BE123C',
+  roseDark: '#881337',
+  roseSoft: '#FFF1F2',
+  roseBorder: '#FECDD3',
+
   success: '#15803D',
   successSoft: '#DCFCE7',
 
-  danger: '#B91C1C',
-  dangerSoft: '#FEE2E2',
+  danger: '#DC2626',
+  dangerSoft: '#FEF2F2',
   dangerBorder: '#FECACA',
 
   white: '#FFFFFF',
-  scrim: 'rgba(10, 24, 20, 0.88)',
+  scrim: 'rgba(15, 23, 42, 0.92)',
+};
+
+export const pageThemes = {
+  '/': {
+    bg: '#F2F6FF',
+    accent: '#1E40AF',
+    accentDark: '#1E3A8A',
+    soft: '#EFF6FF',
+    border: '#BFDBFE',
+    badgeLabel: 'Tổng quan phòng',
+  },
+  '/tai-chinh': {
+    bg: '#F0FBF6',
+    accent: '#047857',
+    accentDark: '#065F46',
+    soft: '#ECFDF5',
+    border: '#A7F3D0',
+    badgeLabel: 'Thu chi & Hóa đơn',
+  },
+  '/cong-dong': {
+    bg: '#FFF9F2',
+    accent: '#C2410C',
+    accentDark: '#9A3412',
+    soft: '#FFF7ED',
+    border: '#FED7AA',
+    badgeLabel: 'Góc Pass đồ & Dãy trọ',
+  },
+  '/thong-bao': {
+    bg: '#FFF5F6',
+    accent: '#BE123C',
+    accentDark: '#881337',
+    soft: '#FFF1F2',
+    border: '#FECDD3',
+    badgeLabel: 'Cảnh báo & Hỗ trợ',
+  },
+  '/ca-nhan': {
+    bg: '#F6F3FF',
+    accent: '#6D28D9',
+    accentDark: '#5B21B6',
+    soft: '#F5F3FF',
+    border: '#DDD6FE',
+    badgeLabel: 'Hợp đồng & Sổ tay',
+  },
 };
 
 export const radius = {
@@ -64,17 +122,17 @@ export const spacing = {
 
 export const shadow = {
   card: {
-    shadowColor: '#0E2920',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.06,
-    shadowRadius: 10,
+    shadowRadius: 12,
     elevation: 2,
   },
   floating: {
-    shadowColor: '#0E2920',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
-    elevation: 4,
+    shadowColor: '#1E3A8A',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.14,
+    shadowRadius: 18,
+    elevation: 5,
   },
 };

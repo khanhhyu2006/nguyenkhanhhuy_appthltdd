@@ -27,7 +27,7 @@ import PaymentModal from './components/PaymentModal';
 import ProfileSection from './components/ProfileSection';
 import { tabs } from './config';
 import s from './styles';
-import { colors } from './theme';
+import { colors, pageThemes } from './theme';
 import { splitInvoice } from './utils';
 
 const SESSION_KEY = 'nha-tro.tenant-session.v1';
@@ -51,6 +51,7 @@ export function RentalHome({ children }) {
   const [repairDescription, setRepairDescription] = useState('');
   const [repairPreferredDate, setRepairPreferredDate] = useState('');
   const [repairPreferredTimeSlot, setRepairPreferredTimeSlot] = useState('');
+  const [repairImages, setRepairImages] = useState([]);
   const [roommates, setRoommates] = useState('');
   const [daysPresent, setDaysPresent] = useState('');
   const [leaseRequestType, setLeaseRequestType] = useState('renew');
@@ -181,16 +182,11 @@ export function RentalHome({ children }) {
   const page = data?.invoices;
   const invoices = page?.data ?? [];
   const alerts = data?.alerts ?? [];
-  const hasNotifications = alerts.length > 0 || (data?.usage_alerts?.length ?? 0) > 0;
+  const hasNotifications =
+    alerts.length > 0 ||
+    (data?.usage_alerts?.length ?? 0) > 0 ||
+    (data?.announcements?.length ?? 0) > 0;
   const latest = data?.latest_invoice;
-  const communityUpdates = [
-    ...(data?.community_posts ?? [])
-      .filter((post) => ['active', 'pending', 'rejected'].includes(post.status))
-      .map((post) => ({ ...post, updateType: 'post' })),
-    ...(data?.parcel_requests ?? []).map((parcel) => ({ ...parcel, updateType: 'parcel' })),
-  ]
-    .sort((first, second) => Date.parse(second.created_at) - Date.parse(first.created_at))
-    .slice(0, 4);
 
   const days = daysPresent.trim().split(/\s+/).map(Number);
   const canSplitByDays =
@@ -274,6 +270,17 @@ export function RentalHome({ children }) {
     });
   }
 
+  async function handleCommentPost(post, body) {
+    let ok = false;
+    await run(async () => {
+      const response = await tenantApi.community.commentPost(token, post.id, body);
+      await refreshOverview();
+      showSuccess(response?.message || 'Đã gửi bình luận.');
+      ok = true;
+    });
+    return ok;
+  }
+
   function handleCreateParcel() {
     if (!communityLease) return;
     run(async () => {
@@ -304,6 +311,14 @@ export function RentalHome({ children }) {
     });
   }
 
+  function handleCancelParcel(parcel) {
+    run(async () => {
+      const response = await tenantApi.parcels.cancel(token, parcel.id);
+      await refreshOverview();
+      showSuccess(response?.message || 'Đã hủy lời nhờ nhận hộ đồ.');
+    });
+  }
+
   function handleCreateRepair() {
     if (!selectedLease) return;
     run(async () => {
@@ -313,12 +328,14 @@ export function RentalHome({ children }) {
         description: repairDescription.trim(),
         preferred_date: repairPreferredDate.trim() || null,
         preferred_time_slot: repairPreferredTimeSlot.trim() || null,
+        images: repairImages,
       });
       await refreshOverview();
       setRepairTitle('');
       setRepairDescription('');
       setRepairPreferredDate('');
       setRepairPreferredTimeSlot('');
+      setRepairImages([]);
       showSuccess(response?.message || 'Đã gửi yêu cầu báo bảo trì tới chủ trọ.');
     });
   }
@@ -351,6 +368,16 @@ export function RentalHome({ children }) {
     });
   }
 
+  async function handleChangePassword(payload) {
+    let ok = false;
+    await run(async () => {
+      const response = await tenantApi.auth.changePassword(token, payload);
+      showSuccess(response?.message || 'Đã đổi mật khẩu thành công.');
+      ok = true;
+    });
+    return ok;
+  }
+
   function handlePayInvoice(invoice, payload) {
     run(async () => {
       const response = await tenantApi.invoices.pay(token, invoice.id, payload);
@@ -360,16 +387,28 @@ export function RentalHome({ children }) {
     });
   }
 
+  async function handleQueryMomo(invoice, orderId) {
+    const result = await tenantApi.invoices.queryMomo(token, invoice.id, orderId);
+    if (result?.paid) {
+      await refreshOverview(page?.current_page ?? 1);
+      setPayingInvoice(null);
+      showSuccess(result.message || 'Thanh toán MoMo thành công.');
+    }
+    return result;
+  }
+
   const primaryLease = activeLeases[0];
+  const activeTheme = token ? (pageThemes[tab.path] ?? pageThemes['/']) : pageThemes['/'];
+  const roseTheme = pageThemes['/thong-bao'];
 
   return (
-    <SafeAreaView style={s.page} edges={['top', 'bottom']}>
+    <SafeAreaView style={[s.page, { backgroundColor: activeTheme.bg }]} edges={['top', 'bottom']}>
       <StatusBar style="dark" />
 
       {/* Top App Bar */}
-      <View style={s.header}>
-        <View style={s.brandMark}>
-          <Building2 size={21} color={colors.primary} />
+      <View style={[s.header, { borderBottomColor: activeTheme.border, borderBottomWidth: 2 }]}>
+        <View style={[s.brandMark, { backgroundColor: activeTheme.soft, borderColor: activeTheme.border }]}>
+          <Building2 size={21} color={activeTheme.accent} />
         </View>
         <View style={s.brandBlock}>
           <Text style={s.brand}>Nhà Trọ</Text>
@@ -388,11 +427,11 @@ export function RentalHome({ children }) {
               onPress={() => open('/thong-bao')}
               style={({ pressed }) => [
                 s.iconButton,
-                tab.path === '/thong-bao' && s.iconButtonActive,
+                tab.path === '/thong-bao' && { backgroundColor: roseTheme.soft, borderColor: roseTheme.border },
                 pressed && { opacity: 0.78 },
               ]}
             >
-              <Bell size={20} color={colors.primary} />
+              <Bell size={20} color={tab.path === '/thong-bao' ? roseTheme.accent : activeTheme.accent} />
               {hasNotifications ? <View style={s.notificationDot} /> : null}
             </Pressable>
             <Pressable
@@ -406,7 +445,7 @@ export function RentalHome({ children }) {
                 busy && { opacity: 0.45 },
               ]}
             >
-              <RefreshCw size={19} color={colors.primary} />
+              <RefreshCw size={19} color={activeTheme.accent} />
             </Pressable>
           </>
         ) : null}
@@ -422,16 +461,23 @@ export function RentalHome({ children }) {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={handlePullRefresh}
-              tintColor={colors.primary}
-              colors={[colors.primary]}
+              tintColor={activeTheme.accent}
+              colors={[activeTheme.accent]}
             />
           ) : undefined
         }
       >
         <View style={s.screenHeader}>
-          <Text accessibilityRole="header" style={s.title}>
-            {token ? tab.label : 'Chào mừng trở lại'}
-          </Text>
+          <View style={s.line}>
+            <Text accessibilityRole="header" style={[s.title, { color: activeTheme.accentDark }]}>
+              {token ? tab.label : 'Chào mừng trở lại'}
+            </Text>
+            {token ? (
+              <View style={[s.badge, { backgroundColor: activeTheme.soft, borderColor: activeTheme.border }]}>
+                <Text style={[s.badgeText, { color: activeTheme.accent }]}>{activeTheme.badgeLabel}</Text>
+              </View>
+            ) : null}
+          </View>
         </View>
 
         {error ? (
@@ -474,7 +520,6 @@ export function RentalHome({ children }) {
                 data={data}
                 activeLeases={activeLeases}
                 latest={latest}
-                communityUpdates={communityUpdates}
                 open={open}
                 onStartPassPost={() => {
                   setCommunityKind('market');
@@ -491,6 +536,7 @@ export function RentalHome({ children }) {
                 data={data}
                 latest={latest}
                 invoices={invoices}
+                activeLease={selectedLease}
                 page={page}
                 fee={fee}
                 setFee={setFee}
@@ -536,9 +582,11 @@ export function RentalHome({ children }) {
                 onCreatePost={handleCreatePost}
                 onJoinPost={handleJoinPost}
                 onClosePost={handleClosePost}
+                onCommentPost={handleCommentPost}
                 onCreateParcel={handleCreateParcel}
                 onClaimParcel={handleClaimParcel}
                 onCompleteParcel={handleCompleteParcel}
+                onCancelParcel={handleCancelParcel}
                 onError={(message) => setError(message)}
               />
             ) : null}
@@ -546,7 +594,6 @@ export function RentalHome({ children }) {
             {tab.path === '/thong-bao' ? (
               <NoticesSection
                 data={data}
-                latest={latest}
                 endingSoon={endingSoon}
                 alerts={alerts}
                 activeLeases={activeLeases}
@@ -560,11 +607,13 @@ export function RentalHome({ children }) {
                 setRepairPreferredDate={setRepairPreferredDate}
                 repairPreferredTimeSlot={repairPreferredTimeSlot}
                 setRepairPreferredTimeSlot={setRepairPreferredTimeSlot}
+                repairImages={repairImages}
+                setRepairImages={setRepairImages}
                 busy={busy}
-                room={room}
                 onCreateRepair={handleCreateRepair}
                 onOpenFinance={() => open('/tai-chinh')}
-                onPayInvoice={(invoice) => setPayingInvoice(invoice)}
+                onOpenProfile={() => open('/ca-nhan')}
+                onError={(message) => setError(message)}
               />
             ) : null}
 
@@ -582,6 +631,7 @@ export function RentalHome({ children }) {
                 setLeaseRequestNote={setLeaseRequestNote}
                 busy={busy}
                 onCreateLeaseRequest={handleCreateLeaseRequest}
+                onChangePassword={handleChangePassword}
                 onLogout={handleLogout}
               />
             ) : null}
@@ -618,10 +668,11 @@ export function RentalHome({ children }) {
 
       {/* Bottom Tab Navigation */}
       {token ? (
-        <View style={s.navWrapper}>
+        <View style={[s.navWrapper, { borderTopColor: activeTheme.border, borderTopWidth: 2 }]}>
           <View style={s.nav}>
             {tabs.map(({ path: next, label, icon: Icon }) => {
               const selected = tab.path === next;
+              const itemTheme = pageThemes[next] ?? pageThemes['/'];
               return (
                 <Pressable
                   key={next}
@@ -631,16 +682,16 @@ export function RentalHome({ children }) {
                   onPress={() => open(next)}
                   style={({ pressed }) => [
                     s.navItem,
-                    selected && s.active,
+                    selected && { backgroundColor: itemTheme.soft, borderColor: itemTheme.border, borderWidth: 1 },
                     pressed && !selected && { opacity: 0.72 },
                   ]}
                 >
                   <Icon
-                    color={selected ? colors.primary : colors.inkMuted}
+                    color={selected ? itemTheme.accent : colors.inkMuted}
                     size={21}
-                    strokeWidth={selected ? 2.3 : 1.8}
+                    strokeWidth={selected ? 2.4 : 1.8}
                   />
-                  <Text style={[s.navText, selected && s.navTextActive]}>{label}</Text>
+                  <Text style={[s.navText, selected && { color: itemTheme.accent, fontWeight: '800' }]}>{label}</Text>
                 </Pressable>
               );
             })}
@@ -655,6 +706,8 @@ export function RentalHome({ children }) {
         busy={busy}
         onClose={() => { if (!busy) setPayingInvoice(null); }}
         onConfirm={handlePayInvoice}
+        onCreateMomo={(invoice) => tenantApi.invoices.createMomo(token, invoice.id)}
+        onQueryMomo={handleQueryMomo}
       />
       {children}
     </SafeAreaView>
